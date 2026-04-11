@@ -2,13 +2,14 @@
  * src/middleware/auth.js
  * Authentication middleware for admin and public routes.
  *
- * Two validators — applied to different route prefixes:
+ * Two validators:
  *   adminAuthMiddleware    → /student/*, /admin/* routes
- *   consentTokenMiddleware → public portfolio routes (Phase 2: stub)
+ *   consentTokenMiddleware → public portfolio routes (/chat, /job-match, /feedback)
  */
 
 import { timingSafeEqual, createHash } from 'crypto';
 import config from '../config.js';
+import { validateToken } from '../services/tokenService.js';
 
 // ── Admin Auth ─────────────────────────────────────────────────────────────
 
@@ -49,25 +50,52 @@ export async function adminAuthMiddleware(request, reply) {
   }
 }
 
-// ── Consent Token (Public Chat) ────────────────────────────────────────────
+// ── Consent Token (Public Chat / Job Match) ───────────────────────────────
 
 /**
- * Fastify preHandler — validates consent token for public portfolio routes.
+ * Fastify preHandler — validates X-Consent-Token for public portfolio routes.
  *
- * ⚠️  Phase 2 STUB: checks header exists, attaches to request.token.
- *     Full SQLite validation (expiry, revocation, rate limits, fieldOverrides)
- *     is implemented in Phase 3 when the tokens table exists.
+ * Phase 3 behaviour:
+ *   - development + no token → bypassed (allows curl/dev testing without issuing a token)
+ *   - development + token    → token is validated fully (to allow integration tests)
+ *   - production + no token  → 401
+ *   - production + any token → validated fully
  *
- * @todo Phase 3 — replace stub with tokenService.validate(token)
+ * On success, attaches to request:
+ *   request.token          {string|null}  — token ID
+ *   request.fieldOverrides {object}       — { includeGpa, includeEmail, includePhone }
+ *   request.companyContext  {string}       — injected into recruiter LLM prompt
+ *   request.tokenRecord    {object|null}  — full DB row (for incrementUses after response)
  *
  * @param {import('fastify').FastifyRequest} request
- * @param {import('fastify').FastifyReply} _reply
+ * @param {import('fastify').FastifyReply}   reply
  */
-export async function consentTokenMiddleware(request, _reply) {
-  const token = request.headers['x-consent-token'] ?? null;
+export async function consentTokenMiddleware(request, reply) {
+  const tokenId = request.headers['x-consent-token'] ?? null;
 
-  // Attach to request context for downstream use
-  request.token          = token;
-  request.fieldOverrides = {}; // TODO Phase 3: load from token record (e.g. { includeGpa: true })
-  request.companyContext = ''; // TODO Phase 3: load from token record
+  // No token + development mode → allow (developer/testing convenience)
+  if (!tokenId && config.NODE_ENV === 'development') {
+    request.token          = null;
+    request.fieldOverrides = {};
+    request.companyContext = '';
+    request.tokenRecord    = null;
+    return;
+  }
+
+  // No token + production → reject
+  if (!tokenId) {
+    return reply.code(401).send({ error: 'X-Consent-Token header is required' });
+  }
+
+  // Token present → validate (all environments)
+  try {
+    const record = validateToken(tokenId);
+
+    request.token          = tokenId;
+    request.fieldOverrides = record.field_overrides ?? {};
+    request.companyContext = record.company_context ?? '';
+    request.tokenRecord    = record;
+  } catch (err) {
+    return reply.code(err.statusCode ?? 401).send({ error: err.message });
+  }
 }

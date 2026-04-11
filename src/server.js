@@ -3,19 +3,22 @@
  * Fastify application entry point.
  * Registers middleware, routes, and handles graceful shutdown.
  *
- * Phase 2 additions:
- *   - @fastify/type-provider-zod wired for request/response validation
- *   - sanitizeMiddleware registered as global preHandler hook
- *   - POST /chat route registered
- *   - Profile watcher (chokidar) started on boot
- *   - Session TTL cleanup loop started on boot
+ * Phase 2: Zod type provider, sanitize hook, POST /chat
+ * Phase 3: SQLite init, token auth, rate limiting, GET /config, GET /manifest,
+ *          POST /job-match, POST /feedback, POST|DELETE /student/tokens, GET /admin/reload
  */
 
 import Fastify from 'fastify';
 import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
 import config from './config.js';
 import { sanitizeMiddleware } from './middleware/sanitize.js';
-import chatRoute from './routes/public/chat.js';
+import chatRoute      from './routes/public/chat.js';
+import configRoute    from './routes/public/config.js';
+import manifestRoute  from './routes/public/manifest.js';
+import feedbackRoute  from './routes/public/feedback.js';
+import jobMatchRoute  from './routes/public/jobMatch.js';
+import tokenRoutes    from './routes/student/tokens.js';
+import adminRoute     from './routes/student/admin.js';
 import { startTTLCleanup } from './session.js';
 
 // ── Fastify Instance ──────────────────────────────────────────────────────
@@ -61,10 +64,21 @@ server.addHook('preHandler', sanitizeMiddleware);
 // Always available — no auth, no cold-start protection
 server.get('/health', async () => ({ status: 'ok', uptime: process.uptime() }));
 
-// Phase 2: POST /chat (public recruiter endpoint)
+// Phase 2: public recruiter chat
 server.register(chatRoute);
 
-// Phase 3: /job-match, /manifest, /feedback, /config, /student/tokens
+// Phase 3: public portfolio API
+server.register(configRoute);
+server.register(manifestRoute);
+server.register(feedbackRoute);
+server.register(jobMatchRoute);
+
+// Phase 3: admin token management  (prefix: /student)
+server.register(tokenRoutes, { prefix: '/student' });
+
+// Phase 3: admin utilities          (prefix: /admin)
+server.register(adminRoute,  { prefix: '/admin' });
+
 // Phase 4: /resume
 // Phase 5: /student/query, /student/skill-gap, /student/mock-interview
 // Phase 6: RAG toggle
@@ -96,6 +110,11 @@ async function start() {
   try {
     // Dynamic import keeps file I/O (disk reads) out of module load — safe to import server in tests
     const { initContext, startProfileWatcher } = await import('./context.js');
+
+    // Initialise SQLite (creates tables if first boot) before accepting requests
+    const { getDb } = await import('./db.js');
+    getDb();
+
     await initContext();
     startProfileWatcher();
 

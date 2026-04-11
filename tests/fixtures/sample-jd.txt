@@ -1,0 +1,44 @@
+We are looking for a Backend Software Engineer to join our growing team.
+
+## About the Role
+
+You will work on our core API platform, building scalable microservices and
+integrating third-party systems. This is a remote-friendly position.
+
+## Required Skills
+
+- Node.js (3+ years)
+- PostgreSQL or similar relational database
+- REST API design
+- Git version control
+- Docker / containerization experience
+
+## Nice to Have
+
+- Redis caching
+- Kubernetes / k8s
+- TypeScript
+- GraphQL
+- AWS or cloud infrastructure experience
+
+## Responsibilities
+
+- Design and implement backend services using Node.js
+- Write clean, tested, and documented code
+- Collaborate with the frontend team on API contracts
+- Participate in code reviews
+- Take ownership of features from design to production
+
+## Requirements
+
+- 2–4 years of professional software engineering experience
+- Strong understanding of REST principles
+- Familiarity with CI/CD pipelines
+- Excellent communication and problem-solving skills
+
+## Compensation
+
+Competitive base salary commensurate with experience.
+Equity, health benefits, and flexible PTO included.
+
+Apply at careers@example.com

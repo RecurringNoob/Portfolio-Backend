@@ -135,7 +135,17 @@ export async function chat({
       return _buildResponse(RESUME_STUB, lockedSession.sessionId, [], feedbackId, false);
     }
 
-    // ── 4. Build context (full-context mode) ────────────────────────────
+    // ── 3b. Large-body auto-routing (Phase 3) ──────────────────────────
+    // Messages over ~1500 tokens are almost certainly pasted JDs.
+    // Redirecting saves a primary LLM call and gives a better UX response.
+    if (countTokens(message) > 1500) {
+      return _buildResponse(
+        "Your message looks like a job description. For a full ATS skills-gap analysis, " +
+        "please use the /job-match endpoint with your job description.",
+        lockedSession.sessionId, [], feedbackId, false,
+      );
+    }
+
     const profile = getProfile();
     const { mostRelevant, fullProfile } = buildContextForQuery(message, fieldOverrides);
 
