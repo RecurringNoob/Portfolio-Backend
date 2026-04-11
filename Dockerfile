@@ -1,10 +1,10 @@
 FROM node:20.17.0-slim
 
-# Install system dependencies for Typst binary download
-RUN apt-get update && apt-get install -y \
+# Install system dependencies for Typst binary download, including ca-certificates
+RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
     xz-utils \
-    --no-install-recommends \
+    ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
 # Install Typst binary (deterministic PDF rendering — replaces Puppeteer)
