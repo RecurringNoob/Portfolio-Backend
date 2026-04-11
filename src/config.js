@@ -45,8 +45,13 @@ const envSchema = z.object({
     ? z.string().default('test-secret')
     : z.string().min(1, 'CLOUDINARY_API_SECRET is required'),
 
-  // ── Database ─────────────────────────────────────────────
-  DATABASE_PATH: z.string().default('./data/chatbot.db'),
+  // ── Database (Turso / LibSQL) ─────────────────────────
+  // Supports three modes from one package:
+  //   :memory:                   ← Jest tests (no auth needed)
+  //   file:./data/chatbot.db     ← local dev  (no auth needed)
+  //   libsql://db.turso.io       ← Turso cloud (requires TURSO_AUTH_TOKEN)
+  TURSO_DATABASE_URL: z.string().default('file:./data/chatbot.db'),
+  TURSO_AUTH_TOKEN:   z.string().optional(),
 
   // ── Token Encryption (AES-256-GCM — 32 bytes = 64 hex chars) ──
   TOKEN_ENCRYPTION_KEY: z.string().length(64).optional(),

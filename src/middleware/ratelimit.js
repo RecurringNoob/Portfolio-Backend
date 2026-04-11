@@ -25,7 +25,7 @@ export async function tokenRateLimitMiddleware(request, reply) {
   const rawUrl  = request.routeOptions?.url ?? request.url;
   const endpoint = rawUrl.split('?')[0].replace(/\/$/, '') || '/';
 
-  const result = checkAndRecord(tokenId, endpoint);
+  const result = await checkAndRecord(tokenId, endpoint);
 
   if (!result.allowed) {
     const retryAfterSeconds = Math.ceil(result.retryAfter / 1000);

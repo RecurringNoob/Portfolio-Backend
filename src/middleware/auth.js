@@ -89,7 +89,7 @@ export async function consentTokenMiddleware(request, reply) {
 
   // Token present → validate (all environments)
   try {
-    const record = validateToken(tokenId);
+    const record = await validateToken(tokenId);
 
     request.token          = tokenId;
     request.fieldOverrides = record.field_overrides ?? {};

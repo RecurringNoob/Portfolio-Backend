@@ -111,9 +111,9 @@ async function start() {
     // Dynamic import keeps file I/O (disk reads) out of module load — safe to import server in tests
     const { initContext, startProfileWatcher } = await import('./context.js');
 
-    // Initialise SQLite (creates tables if first boot) before accepting requests
-    const { getDb } = await import('./db.js');
-    getDb();
+    // Initialise Turso/LibSQL (creates tables if first boot) before accepting requests
+    const { initDb } = await import('./db.js');
+    await initDb();
 
     await initContext();
     startProfileWatcher();

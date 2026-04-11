@@ -2,10 +2,12 @@
  * src/services/tokenService.js
  * Consent token lifecycle: issue, validate, revoke, incrementUses, list.
  *
+ * All functions are async — underlying @libsql/client uses async execute().
+ *
  * Token IDs are plain UUIDs prefixed with 'tkn_'.
  * TODO Phase 7: encrypt token IDs at rest using AES-256-GCM via @noble/ciphers.
  *
- * Design doc Section 7 (Token Auth) and Section 14.1 (SQLite).
+ * Design doc Section 7 (Token Auth) and Section 14.1 (Storage).
  */
 
 import { randomUUID } from 'crypto';
@@ -33,9 +35,9 @@ function _parseJson(str, fallback) {
  * @param {object}  [opts.fieldOverrides] - PII visibility: { includeGpa, includeEmail, includePhone }
  * @param {number}  [opts.maxUses=100]  - Max chat turns before token expires by usage
  * @param {number}  [opts.ttlHours=72] - Token lifetime in hours
- * @returns {{ tokenId: string, label: string, expiresAt: string, maxUses: number, usesCount: number }}
+ * @returns {Promise<{ tokenId: string, label: string, expiresAt: string, maxUses: number, usesCount: number }>}
  */
-export function issueToken({
+export async function issueToken({
   label,
   company        = '',
   companyContext = '',
@@ -48,20 +50,14 @@ export function issueToken({
   const now       = _now();
   const expiresAt = now + ttlHours * 3_600_000;
 
-  db.prepare(`
-    INSERT INTO tokens
-      (id, label, company, company_context, field_overrides, max_uses, expires_at, created_at)
-    VALUES
-      (@id, @label, @company, @companyContext, @fieldOverrides, @maxUses, @expiresAt, @createdAt)
-  `).run({
-    id,
-    label,
-    company,
-    companyContext,
-    fieldOverrides: JSON.stringify(fieldOverrides),
-    maxUses,
-    expiresAt,
-    createdAt: now,
+  await db.execute({
+    sql: `
+      INSERT INTO tokens
+        (id, label, company, company_context, field_overrides, max_uses, expires_at, created_at)
+      VALUES
+        (?, ?, ?, ?, ?, ?, ?, ?)
+    `,
+    args: [id, label, company, companyContext, JSON.stringify(fieldOverrides), maxUses, expiresAt, now],
   });
 
   return {
@@ -80,11 +76,15 @@ export function issueToken({
  * Failure conditions: unknown ID, revoked, expired, usage limit reached.
  *
  * @param {string} tokenId
- * @returns {object} Full token record with field_overrides parsed as object
+ * @returns {Promise<object>} Full token record with field_overrides parsed as object
  */
-export function validateToken(tokenId) {
-  const db  = getDb();
-  const row = db.prepare('SELECT * FROM tokens WHERE id = ?').get(tokenId);
+export async function validateToken(tokenId) {
+  const db     = getDb();
+  const result = await db.execute({
+    sql:  'SELECT * FROM tokens WHERE id = ?',
+    args: [tokenId],
+  });
+  const row = result.rows[0] ?? null;
 
   if (!row) {
     throw Object.assign(new Error('Invalid or unknown token'), { statusCode: 401 });
@@ -92,10 +92,10 @@ export function validateToken(tokenId) {
   if (row.revoked_at !== null) {
     throw Object.assign(new Error('Token has been revoked'), { statusCode: 401 });
   }
-  if (row.expires_at < _now()) {
+  if (Number(row.expires_at) < _now()) {
     throw Object.assign(new Error('Token has expired'), { statusCode: 401 });
   }
-  if (row.uses_count >= row.max_uses) {
+  if (Number(row.uses_count) >= Number(row.max_uses)) {
     throw Object.assign(new Error('Token usage limit reached'), { statusCode: 401 });
   }
 
@@ -110,11 +110,13 @@ export function validateToken(tokenId) {
  * Call AFTER a successful chat response — not on errors or 429s.
  *
  * @param {string} tokenId
+ * @returns {Promise<void>}
  */
-export function incrementUses(tokenId) {
-  getDb()
-    .prepare('UPDATE tokens SET uses_count = uses_count + 1 WHERE id = ?')
-    .run(tokenId);
+export async function incrementUses(tokenId) {
+  await getDb().execute({
+    sql:  'UPDATE tokens SET uses_count = uses_count + 1 WHERE id = ?',
+    args: [tokenId],
+  });
 }
 
 /**
@@ -122,13 +124,15 @@ export function incrementUses(tokenId) {
  * Throws 404 if the token is not found or already revoked.
  *
  * @param {string} tokenId
+ * @returns {Promise<void>}
  */
-export function revokeToken(tokenId) {
-  const result = getDb()
-    .prepare('UPDATE tokens SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL')
-    .run(_now(), tokenId);
+export async function revokeToken(tokenId) {
+  const result = await getDb().execute({
+    sql:  'UPDATE tokens SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL',
+    args: [_now(), tokenId],
+  });
 
-  if (result.changes === 0) {
+  if (result.rowsAffected === 0) {
     throw Object.assign(
       new Error('Token not found or already revoked'),
       { statusCode: 404 },
@@ -140,15 +144,17 @@ export function revokeToken(tokenId) {
  * Returns all active (non-revoked, non-expired) tokens.
  * Used by the admin dashboard to inspect issued tokens.
  *
- * @returns {Array<object>}
+ * @returns {Promise<Array<object>>}
  */
-export function listTokens() {
-  return getDb()
-    .prepare(`
+export async function listTokens() {
+  const result = await getDb().execute({
+    sql:  `
       SELECT id, label, company, uses_count, max_uses, expires_at, created_at
       FROM tokens
       WHERE revoked_at IS NULL AND expires_at > ?
       ORDER BY created_at DESC
-    `)
-    .all(_now());
+    `,
+    args: [_now()],
+  });
+  return result.rows;
 }

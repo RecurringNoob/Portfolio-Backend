@@ -28,7 +28,7 @@ export default async function tokenRoutes(fastify) {
     },
     preHandler: [adminAuthMiddleware],
   }, async (request, reply) => {
-    const token = issueToken(request.body);
+    const token = await issueToken(request.body);
     return reply.code(201).send(token);
   });
 
@@ -37,7 +37,7 @@ export default async function tokenRoutes(fastify) {
     preHandler: [adminAuthMiddleware],
   }, async (request, reply) => {
     try {
-      revokeToken(request.params.tokenId);
+      await revokeToken(request.params.tokenId);
       return reply.code(204).send();
     } catch (err) {
       return reply.code(err.statusCode ?? 500).send({ error: err.message });
@@ -48,6 +48,6 @@ export default async function tokenRoutes(fastify) {
   fastify.get('/tokens', {
     preHandler: [adminAuthMiddleware],
   }, async (request, reply) => {
-    return reply.code(200).send(listTokens());
+    return reply.code(200).send(await listTokens());
   });
 }

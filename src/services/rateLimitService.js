@@ -1,9 +1,9 @@
 /**
  * src/services/rateLimitService.js
- * SQLite-backed fixed-window rate limiter.
+ * Turso/LibSQL-backed fixed-window rate limiter.
  *
  * Survives server restarts (state in DB, not memory).
- * Uses a single UPSERT inside a transaction for atomic check-and-record.
+ * Uses a LibSQL transaction for atomic check-and-record (no TOCTOU race).
  *
  * Window configs (per endpoint):
  *   /chat      → 100 requests / 24 hours  (config.RATE_LIMIT_TOKEN_DAILY_MAX)
@@ -43,51 +43,58 @@ const WINDOWS = {
 /**
  * Atomically checks the rate limit and records the request if allowed.
  *
- * Uses a SQLite transaction so there is no TOCTOU race between
- * the existence check and the increment.
+ * Uses a LibSQL write transaction so there is no TOCTOU race between
+ * the read check and the increment.
  *
  * @param {string} tokenId  - Token ID or IP string (for IP-based limiting)
  * @param {string} endpoint - Key from WINDOWS map (e.g. '/chat', 'ip')
- * @returns {{ allowed: boolean, retryAfter: number }} retryAfter in ms (0 when allowed)
+ * @returns {Promise<{ allowed: boolean, retryAfter: number }>} retryAfter in ms (0 when allowed)
  */
-export function checkAndRecord(tokenId, endpoint) {
+export async function checkAndRecord(tokenId, endpoint) {
   const db     = getDb();
   const window = WINDOWS[endpoint] ?? WINDOWS['/chat'];
   const now    = Date.now();
 
-  return db.transaction(() => {
-    const row = db
-      .prepare('SELECT * FROM rate_limits WHERE token_id = ? AND endpoint = ?')
-      .get(tokenId, endpoint);
-
-    const windowEnd = row ? row.window_start + window.windowMs : 0;
+  const tx = await db.transaction('write');
+  try {
+    const result = await tx.execute({
+      sql:  'SELECT * FROM rate_limits WHERE token_id = ? AND endpoint = ?',
+      args: [tokenId, endpoint],
+    });
+    const row       = result.rows[0] ?? null;
+    const windowEnd = row ? Number(row.window_start) + window.windowMs : 0;
 
     if (row && windowEnd > now) {
       // ── Window is still open ──────────────────────────────────────────
-      if (row.request_count >= window.maxRequests) {
+      if (Number(row.request_count) >= window.maxRequests) {
+        await tx.rollback();
         return { allowed: false, retryAfter: windowEnd - now };
       }
 
-      db.prepare(`
-        UPDATE rate_limits
-        SET request_count = request_count + 1
-        WHERE token_id = ? AND endpoint = ?
-      `).run(tokenId, endpoint);
-
-      return { allowed: true, retryAfter: 0 };
+      await tx.execute({
+        sql:  'UPDATE rate_limits SET request_count = request_count + 1 WHERE token_id = ? AND endpoint = ?',
+        args: [tokenId, endpoint],
+      });
+    } else {
+      // ── New window (first request or previous window expired) ─────────
+      await tx.execute({
+        sql: `
+          INSERT INTO rate_limits (token_id, endpoint, window_start, request_count)
+          VALUES (?, ?, ?, 1)
+          ON CONFLICT(token_id, endpoint)
+            DO UPDATE SET window_start   = excluded.window_start,
+                          request_count  = 1
+        `,
+        args: [tokenId, endpoint, now],
+      });
     }
 
-    // ── New window (first request or previous window expired) ─────────────
-    db.prepare(`
-      INSERT INTO rate_limits (token_id, endpoint, window_start, request_count)
-      VALUES (?, ?, ?, 1)
-      ON CONFLICT(token_id, endpoint)
-        DO UPDATE SET window_start = excluded.window_start,
-                      request_count = 1
-    `).run(tokenId, endpoint, now);
-
+    await tx.commit();
     return { allowed: true, retryAfter: 0 };
-  })();
+  } catch (err) {
+    await tx.rollback();
+    throw err;
+  }
 }
 
 // ── Test Helpers ──────────────────────────────────────────────────────────
@@ -98,9 +105,11 @@ export function checkAndRecord(tokenId, endpoint) {
  *
  * @param {string} tokenId
  * @param {string} endpoint
+ * @returns {Promise<void>}
  */
-export function _resetRateLimit(tokenId, endpoint) {
-  getDb()
-    .prepare('DELETE FROM rate_limits WHERE token_id = ? AND endpoint = ?')
-    .run(tokenId, endpoint);
+export async function _resetRateLimit(tokenId, endpoint) {
+  await getDb().execute({
+    sql:  'DELETE FROM rate_limits WHERE token_id = ? AND endpoint = ?',
+    args: [tokenId, endpoint],
+  });
 }

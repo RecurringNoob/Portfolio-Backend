@@ -1,7 +1,7 @@
 /**
  * src/services/feedbackService.js
  * Stores and retrieves recruiter feedback signals (thumbs up / down).
- * Written to the `feedback` SQLite table.
+ * Written to the `feedback` table via @libsql/client.
  */
 
 import { randomUUID } from 'crypto';
@@ -16,22 +16,19 @@ const SIGNAL_MAP = { thumbs_up: 1, thumbs_down: -1 };
  * @param {string}  opts.feedbackId - UUID from the /chat response
  * @param {string}  [opts.sessionId]
  * @param {string}  opts.signal     - 'thumbs_up' | 'thumbs_down'
- * @returns {{ id: string, recorded: boolean }}
+ * @returns {Promise<{ id: string, recorded: boolean }>}
  */
-export function recordFeedback({ feedbackId, sessionId, signal }) {
+export async function recordFeedback({ feedbackId, sessionId, signal }) {
   const db        = getDb();
   const id        = randomUUID();
   const signalInt = SIGNAL_MAP[signal] ?? 0;
 
-  db.prepare(`
-    INSERT INTO feedback (id, feedback_id, session_id, signal, created_at)
-    VALUES (@id, @feedbackId, @sessionId, @signal, @createdAt)
-  `).run({
-    id,
-    feedbackId,
-    sessionId: sessionId ?? null,
-    signal:    signalInt,
-    createdAt: Date.now(),
+  await db.execute({
+    sql:  `
+      INSERT INTO feedback (id, feedback_id, session_id, signal, created_at)
+      VALUES (?, ?, ?, ?, ?)
+    `,
+    args: [id, feedbackId, sessionId ?? null, signalInt, Date.now()],
   });
 
   return { id, recorded: true };
@@ -41,18 +38,17 @@ export function recordFeedback({ feedbackId, sessionId, signal }) {
  * Returns aggregate feedback statistics.
  * positiveRate is normalized to 0.0–1.0 (null when no data).
  *
- * @returns {{ total: number, positiveRate: number|null }}
+ * @returns {Promise<{ total: number, positiveRate: number|null }>}
  */
-export function getFeedbackStats() {
-  const row = getDb()
-    .prepare('SELECT COUNT(*) as total, AVG(signal) as avg FROM feedback')
-    .get();
+export async function getFeedbackStats() {
+  const result = await getDb().execute({
+    sql: 'SELECT COUNT(*) as total, AVG(signal) as avg FROM feedback',
+  });
+  const row = result.rows[0] ?? null;
 
   return {
-    total:        row?.total ?? 0,
+    total:        row?.total  != null ? Number(row.total)  : 0,
     // AVG(signal) is in [-1, 1]; normalize to [0, 1]
-    positiveRate: (row?.avg !== null && row?.avg !== undefined)
-      ? (row.avg + 1) / 2
-      : null,
+    positiveRate: row?.avg    != null ? (Number(row.avg) + 1) / 2 : null,
   };
 }

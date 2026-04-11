@@ -18,7 +18,7 @@
   },
   "dependencies": {
     "@google/generative-ai": "^0.21.0",
-    "better-sqlite3": "^12.8.0",
+    "@libsql/client": "^0.17.2",
     "chokidar": "^4.0.3",
     "cloudinary": "^2.5.1",
     "compromise": "^14.15.0",
