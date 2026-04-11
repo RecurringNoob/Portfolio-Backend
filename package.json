@@ -17,11 +17,13 @@
     "lint": "echo 'No linter configured'"
   },
   "dependencies": {
-    "@fastify/type-provider-zod": "^4.0.1",
     "@google/generative-ai": "^0.21.0",
     "chokidar": "^4.0.3",
     "cloudinary": "^2.5.1",
+    "compromise": "^14.15.0",
     "fastify": "^5.2.1",
+    "fastify-type-provider-zod": "^4.0.1",
+    "franc-min": "^6.2.0",
     "pino": "^9.5.0",
     "pino-pretty": "^13.0.0",
     "zod": "^3.23.8"

@@ -2,25 +2,21 @@
  * src/server.js
  * Fastify application entry point.
  * Registers middleware, routes, and handles graceful shutdown.
- * Phase 1: skeleton only — routes registered in Phases 2–5.
+ *
+ * Phase 2 additions:
+ *   - @fastify/type-provider-zod wired for request/response validation
+ *   - sanitizeMiddleware registered as global preHandler hook
+ *   - POST /chat route registered
+ *   - Profile watcher (chokidar) started on boot
+ *   - Session TTL cleanup loop started on boot
  */
 
 import Fastify from 'fastify';
+import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
 import config from './config.js';
-
-// ── Cold Start Tracker ────────────────────────────────────────────────────
-// Render free tier has ~30s cold starts. Portfolio endpoints return 503
-// during this window to prevent incomplete responses reaching recruiters.
-const startedAt = Date.now();
-
-/**
- * Returns true if the server is still within the cold-start protection window.
- * @returns {boolean}
- */
-export function isColdStartPeriod() {
-  const elapsed = (Date.now() - startedAt) / 1000;
-  return elapsed < config.COLD_START_WINDOW_SECONDS;
-}
+import { sanitizeMiddleware } from './middleware/sanitize.js';
+import chatRoute from './routes/public/chat.js';
+import { startTTLCleanup } from './session.js';
 
 // ── Fastify Instance ──────────────────────────────────────────────────────
 const server = Fastify({
@@ -28,24 +24,25 @@ const server = Fastify({
     level: config.NODE_ENV === 'test' ? 'silent' : 'info',
     ...(config.NODE_ENV === 'development'
       ? {
-          transport: {
-            target: 'pino-pretty',
-            options: { colorize: true, translateTime: 'SYS:standard' },
-          },
-        }
+        transport: {
+          target: 'pino-pretty',
+          options: { colorize: true, translateTime: 'SYS:standard' },
+        },
+      }
       : {}),
   },
-  // Generate a unique request ID for every request (used in structured logs)
   genReqId: () => `req-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
   requestIdLogLabel: 'reqId',
   requestIdHeader: 'x-request-id',
-  // Trust Render's reverse-proxy headers for real client IP
   trustProxy: config.NODE_ENV === 'production',
 });
 
+// ── Zod Schema Validation Provider ────────────────────────────────────────
+// Required for route-level schema: { body: ZodSchema } to work with Fastify v5
+server.setValidatorCompiler(validatorCompiler);
+server.setSerializerCompiler(serializerCompiler);
+
 // ── CORS ──────────────────────────────────────────────────────────────────
-// Allow portfolio site to call the API from the browser.
-// Configured minimally here — tighten origin in production.
 server.addHook('onRequest', async (request, reply) => {
   reply.header('Access-Control-Allow-Origin', '*');
   reply.header('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
@@ -56,21 +53,26 @@ server.addHook('onRequest', async (request, reply) => {
   }
 });
 
-// ── Health / Config Route (always available, never protected) ─────────────
+// ── Global Injection Guard (Phase 2) ──────────────────────────────────────
+// Runs BEFORE every route handler — blocks prompt injection attempts with 429
+server.addHook('preHandler', sanitizeMiddleware);
+
+// ── Routes ────────────────────────────────────────────────────────────────
+// Always available — no auth, no cold-start protection
 server.get('/health', async () => ({ status: 'ok', uptime: process.uptime() }));
 
-// ── Routes registered per phase ────────────────────────────────────────────
-// Phase 2: /chat (public), auth middleware, guardrails
+// Phase 2: POST /chat (public recruiter endpoint)
+server.register(chatRoute);
+
 // Phase 3: /job-match, /manifest, /feedback, /config, /student/tokens
 // Phase 4: /resume
-// Phase 5: /student/query, /student/skill-gap, /student/mock-interview, etc.
+// Phase 5: /student/query, /student/skill-gap, /student/mock-interview
 // Phase 6: RAG toggle
 
 // ── Global Error Handler ──────────────────────────────────────────────────
 server.setErrorHandler((error, request, reply) => {
   request.log.error({ err: error }, 'Unhandled request error');
 
-  // Zod / validation errors from @fastify/type-provider-zod surface as 400
   if (error.statusCode === 400) {
     return reply.code(400).send({
       error: 'Validation Error',
@@ -78,7 +80,6 @@ server.setErrorHandler((error, request, reply) => {
     });
   }
 
-  // Default: 500
   return reply.code(error.statusCode ?? 500).send({
     error: 'Internal Server Error',
     message: config.NODE_ENV === 'production' ? 'An unexpected error occurred.' : error.message,
@@ -93,10 +94,13 @@ server.setNotFoundHandler((request, reply) => {
 // ── Start ─────────────────────────────────────────────────────────────────
 async function start() {
   try {
-    // Initialise context (XML compile + .profile.version write)
-    // Dynamic import to allow server.js to be imported in tests without triggering file I/O
-    const { initContext } = await import('./context.js');
+    // Dynamic import keeps file I/O (disk reads) out of module load — safe to import server in tests
+    const { initContext, startProfileWatcher } = await import('./context.js');
     await initContext();
+    startProfileWatcher();
+
+    // Start session TTL eviction loop (skipped in test mode — see session.js)
+    startTTLCleanup();
 
     await server.listen({ port: config.PORT, host: '0.0.0.0' });
     server.log.info(`🚀  Portfolio Chatbot backend listening on port ${config.PORT}`);
@@ -118,8 +122,8 @@ const shutdown = async (signal) => {
 process.on('SIGTERM', () => shutdown('SIGTERM'));
 process.on('SIGINT', () => shutdown('SIGINT'));
 
-// Only call start() when this file is the entry point (not when imported by tests)
-if (process.argv[1] && process.argv[1].endsWith('server.js')) {
+// Only call start() when this file is the entry point
+if (process.argv[1]?.endsWith('server.js')) {
   start();
 }
 
