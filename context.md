@@ -144,32 +144,357 @@ Expected: `reply` contains `[proj-001]`, `guardrailViolation: false`.
 
 ---
 
-## 4. API Contracts (Implemented Routes)
 
-| Method | Endpoint | Status | Auth |
-|---|---|---|---|
-| `GET` | `/health` | ✅ | None |
-| `POST` | `/chat` | ✅ | `X-Consent-Token` header (stub in Phase 2 — enforced Phase 3) |
+## 4. API Contracts (Frontend Reference)
 
-### `POST /chat`
-**Request:**
+> **Base URL (local):** `http://localhost:3000`
+> **Base URL (prod):** Set by `RENDER_URL` env var on deployment
+
+### Global Notes
+
+| Header | Required on | Value |
+|---|---|---|
+| `Content-Type` | All `POST` | `application/json` |
+| `X-Consent-Token` | `/chat`, `/job-match`, `/feedback` | Token ID (`tkn_<uuid>`) issued via `POST /student/tokens`. **Optional in `NODE_ENV=development`, required in production.** |
+| `Authorization` | `/student/*`, `/admin/*` | `Bearer <ADMIN_API_KEY>` |
+
+**Standard error envelope (all non-2xx):**
 ```json
-{ "message": "string (1–4000 chars)", "sessionId": "uuid | null", "resetExisting": false }
+{ "error": "Human-readable message" }
+```
+
+**Validation errors (400):**
+```json
+{ "error": "Validation Error", "message": "field: reason" }
+```
+
+---
+
+### Public Routes (no admin auth)
+
+---
+
+#### `GET /health`
+Health check — always available, no auth, no cold-start guard.
+
+```bash
+curl http://localhost:3000/health
+```
+**Response 200:**
+```json
+{ "status": "ok", "uptime": 42.3 }
+```
+
+---
+
+#### `GET /config`
+Returns chatbot widget configuration from `profile.json`. No auth required.
+Safe to call before showing the widget UI.
+
+```bash
+curl http://localhost:3000/config
 ```
 **Response 200:**
 ```json
 {
-  "reply": "string",
-  "sessionId": "uuid",
-  "sourcesUsed": ["proj-001"],
-  "feedbackPrompt": "Was this helpful?",
-  "feedbackId": "uuid",
+  "name":     "Alex Johnson",
+  "headline": "Full Stack Developer",
+  "greeting": "Hi! I'm here to answer your questions about Alex Johnson.",
+  "theme":    { "primaryColor": "#6366f1" }
+}
+```
+
+---
+
+#### `GET /manifest`
+Cacheable profile manifest for CDN pre-warming and version change detection.
+Sets `Cache-Control: public, max-age=86400`.
+
+```bash
+curl http://localhost:3000/manifest
+```
+**Response 200:**
+```json
+{
+  "profileVersion": "cf0e5ed3",
+  "name":           "Alex Johnson",
+  "skills":         ["Node.js", "Redis", "MongoDB", "Python"],
+  "projectCount":   3,
+  "lastUpdated":    "2025-04-11T14:00:00.000Z"
+}
+```
+> Use `profileVersion` to detect stale cached state client-side.
+
+---
+
+#### `POST /chat`
+Core recruiter-facing chat endpoint.
+
+**Rate limit:** 100 requests / 24 hours per `X-Consent-Token`
+**Cold-start:** Returns `503` during the 30-second warm-up window.
+
+**Request:**
+```json
+{
+  "message":       "Does this candidate know Node.js?",
+  "sessionId":     "550e8400-e29b-41d4-a716-446655440000",
+  "resetExisting": false
+}
+```
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `message` | `string` | ✅ | 1–4000 characters |
+| `sessionId` | `uuid \| null` | ✗ | `null` starts a new session |
+| `resetExisting` | `boolean` | ✗ | `true` discards the existing session and starts fresh |
+
+**Response 200:**
+```json
+{
+  "reply":              "Yes, Alex has strong Node.js experience from CampusChat [proj-001].",
+  "sessionId":          "550e8400-e29b-41d4-a716-446655440000",
+  "sourcesUsed":        ["proj-001"],
+  "feedbackPrompt":     "Was this helpful?",
+  "feedbackId":         "7b8d3f1a-aa4c-4b3e-8c22-1234567890ab",
   "guardrailViolation": false
 }
 ```
-**Response 400:** Zod validation failure (bad message, bad sessionId UUID)
-**Response 429:** Concurrency lock held OR prompt injection detected
-**Response 503:** Cold-start window active
+| Field | Type | Notes |
+|---|---|---|
+| `reply` | `string` | LLM response (guardrail-verified) |
+| `sessionId` | `uuid` | Persist this and pass back in subsequent turns |
+| `sourcesUsed` | `string[]` | Citation IDs referenced in the reply |
+| `feedbackPrompt` | `string` | Display this next to thumbs up/down buttons |
+| `feedbackId` | `uuid` | Pass to `POST /feedback` when user rates the reply |
+| `guardrailViolation` | `boolean` | `true` means a fallback response was used |
+
+**Error responses:**
+
+| Code | Cause |
+|---|---|
+| `400` | Invalid `message` (empty / too long) or malformed `sessionId` |
+| `401` | Missing or invalid `X-Consent-Token` (production only) |
+| `429` | Session already processing another request, OR prompt injection detected, OR rate limit exceeded |
+| `503` | Server cold-start window (retry after 30s) |
+
+```bash
+# Development (no token needed)
+curl -X POST http://localhost:3000/chat \
+  -H "Content-Type: application/json" \
+  -d '{"message": "What projects has this candidate built?", "sessionId": null}'
+
+# Production (token required)
+curl -X POST https://your-app.onrender.com/chat \
+  -H "Content-Type: application/json" \
+  -H "X-Consent-Token: tkn_550e8400-e29b-41d4-a716-446655440000" \
+  -d '{"message": "What projects has this candidate built?", "sessionId": null}'
+```
+
+---
+
+#### `POST /job-match`
+Parses a job description and scores the candidate's profile against it.
+Results are cached by JD hash (24h) — repeat submissions of identical JDs are free.
+
+**Rate limit:** 10 requests / 24 hours per `X-Consent-Token`
+**Cold-start:** Returns `503`
+
+**Request:**
+```json
+{
+  "jobDescription": "We are looking for a Backend Engineer with Node.js and PostgreSQL...",
+  "role":           "Backend Engineer"
+}
+```
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `jobDescription` | `string` | ✅ | 50–15,000 characters |
+| `role` | `string` | ✗ | Used in the recommendation string |
+
+**Response 200:**
+```json
+{
+  "atsScore":        0.75,
+  "matchedKeywords": ["node.js", "postgresql", "rest"],
+  "missingKeywords": ["kubernetes", "graphql"],
+  "recommendation":  "Moderate match for Backend Engineer. Key gaps: kubernetes, graphql.",
+  "cached":          false,
+  "jdHash":          "a3f8c1d2e4b5..."
+}
+```
+| Field | Type | Notes |
+|---|---|---|
+| `atsScore` | `number` | 0.0–1.0 (multiply × 100 for percentage) |
+| `matchedKeywords` | `string[]` | Profile skills matching the JD |
+| `missingKeywords` | `string[]` | JD requirements not found in profile |
+| `recommendation` | `string` | Human-readable fit summary |
+| `cached` | `boolean` | `true` = result from cache (no LLM call made) |
+| `jdHash` | `string` | SHA-256 of the JD — use as cache key on frontend too |
+
+```bash
+curl -X POST http://localhost:3000/job-match \
+  -H "Content-Type: application/json" \
+  -H "X-Consent-Token: tkn_<id>" \
+  -d '{"jobDescription": "Backend engineer with Node.js, PostgreSQL, Docker. Nice to have Redis."}'
+```
+
+---
+
+#### `POST /feedback`
+Records a thumbs-up or thumbs-down signal for a chat reply.
+
+**Rate limit:** None
+**Auth:** `X-Consent-Token` (dev: optional)
+
+**Request:**
+```json
+{
+  "feedbackId": "7b8d3f1a-aa4c-4b3e-8c22-1234567890ab",
+  "sessionId":  "550e8400-e29b-41d4-a716-446655440000",
+  "signal":     "thumbs_up"
+}
+```
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `feedbackId` | `uuid` | ✅ | From the `/chat` response |
+| `sessionId` | `uuid` | ✗ | Optional — attach for analytics |
+| `signal` | `"thumbs_up" \| "thumbs_down"` | ✅ | |
+
+**Response 200:**
+```json
+{ "recorded": true, "id": "uuid" }
+```
+
+```bash
+curl -X POST http://localhost:3000/feedback \
+  -H "Content-Type: application/json" \
+  -H "X-Consent-Token: tkn_<id>" \
+  -d '{"feedbackId":"7b8d3f1a-...","signal":"thumbs_up"}'
+```
+
+---
+
+### Admin Routes (Bearer token required)
+
+> All admin routes require: `Authorization: Bearer <ADMIN_API_KEY>`
+
+---
+
+#### `POST /student/tokens` — Issue token
+Creates a consent token to share with a recruiter.
+
+**Request:**
+```json
+{
+  "label":          "Google Recruiter — SWE Role",
+  "company":        "Google",
+  "companyContext": "Mid-level SWE position, London office.",
+  "fieldOverrides": { "includeGpa": true },
+  "maxUses":        50,
+  "ttlHours":       72
+}
+```
+| Field | Type | Default | Notes |
+|---|---|---|---|
+| `label` | `string` | — | Human note for yourself |
+| `company` | `string` | `""` | Injected into LLM system prompt |
+| `companyContext` | `string` | `""` | Extra context for LLM (e.g. role details) |
+| `fieldOverrides` | `object` | `{}` | Override `defaultSharePreferences` in profile |
+| `maxUses` | `number` | `100` | Max /chat turns before token expires |
+| `ttlHours` | `number` | `72` | Token lifetime (1–720 hours) |
+
+**Response 201:**
+```json
+{
+  "tokenId":   "tkn_550e8400-e29b-41d4-a716-446655440000",
+  "label":     "Google Recruiter — SWE Role",
+  "expiresAt": "2025-04-14T07:00:00.000Z",
+  "maxUses":   50,
+  "usesCount": 0
+}
+```
+> Give `tokenId` to the recruiter. They set it as `X-Consent-Token` in the widget.
+
+---
+
+#### `DELETE /student/tokens/:tokenId` — Revoke token
+Soft-revokes a token. Immediately invalidates all future requests using it.
+
+```bash
+curl -X DELETE http://localhost:3000/student/tokens/tkn_550e8400-... \
+  -H "Authorization: Bearer <ADMIN_API_KEY>"
+```
+**Response 204:** (no body)
+**Response 404:** Token not found or already revoked
+
+---
+
+#### `GET /student/tokens` — List active tokens
+Returns all non-revoked, non-expired tokens.
+
+**Response 200:**
+```json
+[
+  {
+    "id":         "tkn_550e8400-....",
+    "label":      "Google Recruiter",
+    "company":    "Google",
+    "uses_count": 12,
+    "max_uses":   50,
+    "expires_at": 1744617600000,
+    "created_at": 1744358400000
+  }
+]
+```
+
+---
+
+#### `GET /admin/reload` — Force profile recompile
+Recompiles `profile.json` without a server restart.
+Use after editing profile.json directly on the Render disk.
+
+```bash
+curl http://localhost:3000/admin/reload \
+  -H "Authorization: Bearer <ADMIN_API_KEY>"
+```
+**Response 200:**
+```json
+{
+  "profileVersion": "cf0e5ed3",
+  "recompiledAt":   "2025-04-11T13:30:00.000Z"
+}
+```
+
+---
+
+### Response Status Code Reference
+
+| Code | Meaning | When |
+|---|---|---|
+| `200` | OK | Successful GET or POST |
+| `201` | Created | Token issued |
+| `204` | No Content | Token revoked |
+| `400` | Bad Request | Zod validation failure |
+| `401` | Unauthorized | Missing/invalid/expired/revoked token or API key |
+| `404` | Not Found | Unknown tokenId on DELETE |
+| `429` | Too Many Requests | Rate limit, concurrency lock, or injection detected |
+| `500` | Server Error | LLM failure, recompile failure |
+| `503` | Service Unavailable | Cold-start window |
+
+---
+
+### Typical Frontend Widget Flow
+
+```
+1. GET  /config          → Display name, greeting, theme
+2. GET  /manifest        → Cache profileVersion for change detection
+3. POST /student/tokens  → (admin, one-time) issue token, share tkn_ ID with recruiter
+4. POST /chat            → First turn (sessionId: null) → save returned sessionId
+5. POST /chat            → Subsequent turns (pass sessionId back)
+6. POST /feedback        → After each reply, user clicks 👍/👎
+7. POST /job-match       → On "Analyse JD" button click
+```
+
+
 
 ---
 
