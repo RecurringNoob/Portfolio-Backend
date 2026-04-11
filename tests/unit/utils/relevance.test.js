@@ -74,7 +74,7 @@ describe('reorderSections()', () => {
     basic_info: '<basic_info><name>Alex</name><education>B.Tech</education></basic_info>',
     skills: '<skills>Node.js, Redis, MongoDB, Python</skills>',
     projects: '<projects><project id="proj-001"><title>CampusChat</title><tech>Node.js, Redis</tech></project></projects>',
-    experience: '<experience><role id="exp-001"><tech>Python, FastAPI</tech></role></experience>',
+    experience: '<experience><role id="exp-001"><title>Software Engineering Intern</title><company>TechCorp</company><tech>Python, FastAPI</tech></role></experience>',
     achievements: '<achievements><item>Top 5% Codeforces</item></achievements>',
   };
 

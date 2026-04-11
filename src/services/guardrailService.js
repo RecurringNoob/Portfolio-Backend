@@ -123,11 +123,14 @@ export function checkRigidEntities(answer, profile) {
 
 /**
  * Extracts all numbers from text, deduplicates.
+ * Strips citation brackets first so IDs like "001" in "[exp-001]" are never extracted.
  * @param {string} text
  * @returns {string[]}
  */
 function extractNumbers(text) {
-  const matches = text.match(/\b\d+(?:\.\d+)?%?\b/g) ?? [];
+  // Remove citation tags before scanning (e.g. [proj-001], [exp-001], [achievement])
+  const stripped = text.replace(/\[[^\]]+\]/g, '');
+  const matches  = stripped.match(/\b\d+(?:\.\d+)?%?\b/g) ?? [];
   return [...new Set(matches)];
 }
 

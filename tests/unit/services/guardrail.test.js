@@ -79,6 +79,8 @@ describe('checkRigidEntities() — Layer 1', () => {
 
 describe('checkNumericClaims() — Layer 2', () => {
   beforeEach(() => {
+    // Reset both the mock implementation AND the call count for each test
+    llm.generate.mockClear();
     llm.generate.mockResolvedValue('Yes');
   });
 
@@ -153,6 +155,7 @@ describe('checkCitations() — Layer 3', () => {
 
 describe('runGuardrails()', () => {
   beforeEach(() => {
+    llm.generate.mockClear();
     llm.generate.mockResolvedValue('Yes');
   });
 
