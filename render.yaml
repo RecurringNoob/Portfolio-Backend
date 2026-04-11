@@ -1,0 +1,41 @@
+services:
+  - type: web
+    name: portfolio-chatbot
+    runtime: docker
+    region: oregon   # closest to Pinecone us-east-1 — change to ohio if needed
+    plan: free       # upgrade to starter ($7/mo) to eliminate cold starts
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /config
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 3000
+      - key: RETRIEVAL_MODE
+        value: full_context
+      - key: COLD_START_WINDOW_SECONDS
+        value: 30
+      # Secrets — set these in Render dashboard, not here
+      - key: ADMIN_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      - key: TOKEN_ENCRYPTION_KEY
+        sync: false
+      - key: PINECONE_API_KEY
+        sync: false
+      - key: PINECONE_INDEX_NAME
+        sync: false
+      - key: DATABASE_PATH
+        value: /data/chatbot.db
+
+disks:
+  - name: portfolio-data
+    mountPath: /data
+    sizeGB: 1

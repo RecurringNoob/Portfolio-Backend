@@ -1,0 +1,19 @@
+{
+  "name": "Minimal User",
+  "headline": "Student developer",
+  "education": {
+    "degree": "B.Sc Computer Science",
+    "institution": "State University",
+    "duration": "2023–2027"
+  },
+  "skills": ["JavaScript"],
+  "projects": [],
+  "experience": [],
+  "achievements": [],
+  "links": {},
+  "defaultSharePreferences": {
+    "includeGpa": false,
+    "includeEmail": false,
+    "includePhone": false
+  }
+}

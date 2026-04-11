@@ -1,0 +1,47 @@
+{
+  "name": "portfolio-chatbot-backend",
+  "version": "1.0.0",
+  "description": "Personal Portfolio Chatbot Backend — Design Document v1.2",
+  "type": "module",
+  "engines": {
+    "node": ">=20.17.0"
+  },
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --env-file=.env --watch src/server.js",
+    "test": "node --experimental-vm-modules node_modules/.bin/jest",
+    "test:coverage": "node --experimental-vm-modules node_modules/.bin/jest --coverage",
+    "test:unit": "node --experimental-vm-modules node_modules/.bin/jest tests/unit",
+    "test:integration": "node --experimental-vm-modules node_modules/.bin/jest tests/integration",
+    "lint": "echo 'No linter configured'"
+  },
+  "dependencies": {
+    "@fastify/type-provider-zod": "^4.0.1",
+    "@google/generative-ai": "^0.21.0",
+    "chokidar": "^4.0.3",
+    "cloudinary": "^2.5.1",
+    "fastify": "^5.2.1",
+    "pino": "^9.5.0",
+    "pino-pretty": "^13.0.0",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@jest/globals": "^29.7.0",
+    "jest": "^29.7.0",
+    "supertest": "^7.0.0"
+  },
+  "jest": {
+    "testEnvironment": "node",
+    "extensionsToTreatAsEsm": [
+      ".js"
+    ],
+    "moduleNameMapper": {
+      "^(\\.{1,2}/.*)\\.js$": "$1"
+    },
+    "transform": {},
+    "setupFiles": [
+      "./jest.setup.js"
+    ]
+  }
+}

@@ -1,0 +1,59 @@
+{
+  "name": "Alex Johnson",
+  "headline": "Backend-focused CS student, graduating 2026",
+  "education": {
+    "degree": "B.Tech Computer Science",
+    "institution": "XYZ University",
+    "duration": "2022–2026",
+    "gpa": "8.7 / 10"
+  },
+  "skills": ["Node.js", "React", "MongoDB", "Python", "Docker", "Redis"],
+  "projects": [
+    {
+      "id": "proj-001",
+      "title": "CampusChat",
+      "description": "Real-time chat application with OAuth2.0 and Redis session management.",
+      "tech": ["Node.js", "Socket.io", "Redis", "MongoDB"],
+      "impact": "Deployed and used by 200+ students during pilot phase.",
+      "role": "Backend Developer",
+      "repoUrl": "https://github.com/alexj/campuschat",
+      "period": "2024-Q3",
+      "starBullets": [
+        "Architected a real-time WebSocket backend serving 200+ concurrent users, achieving sub-100ms message delivery under load.",
+        "Reduced session lookup latency by 60% by migrating from cookie-based auth to Redis-backed session tokens."
+      ]
+    }
+  ],
+  "experience": [
+    {
+      "id": "exp-001",
+      "title": "Software Engineering Intern",
+      "company": "TechCorp",
+      "duration": "Summer 2025",
+      "description": "Developed internal dashboard APIs, reducing manual data entry by 40%.",
+      "tech": ["Python", "FastAPI", "PostgreSQL"],
+      "starBullets": [
+        "Built 12 internal REST API endpoints in FastAPI, cutting manual data-entry workflows by 40% across 3 departments."
+      ]
+    }
+  ],
+  "achievements": [
+    "Top 5% globally on Codeforces",
+    "Winner — ABC Hackathon 2024 (team of 4)"
+  ],
+  "links": {
+    "github": "https://github.com/alexj",
+    "linkedin": "https://linkedin.com/in/alexj",
+    "portfolio": "https://alexj.dev"
+  },
+  "preferences": {
+    "targetRoles": ["Backend Engineer", "Full Stack Engineer"],
+    "targetIndustries": ["Fintech", "Developer Tools"],
+    "openToRelocation": true
+  },
+  "defaultSharePreferences": {
+    "includeGpa": true,
+    "includeEmail": false,
+    "includePhone": false
+  }
+}
