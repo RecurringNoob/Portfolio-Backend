@@ -55,69 +55,55 @@ export async function initDb() {
 }
 
 /**
- * Runs all CREATE TABLE / INDEX statements idempotently.
- * Uses batch() so all DDL executes in a single round-trip.
+ * Runs all CREATE TABLE / INDEX statements idempotently via executeMultiple().
+ * executeMultiple() accepts a semicolon-separated SQL string — ideal for migrations.
  *
  * @private
  * @param {import('@libsql/client').Client} client
  */
 async function _migrate(client) {
-  await client.batch([
-    // ── Consent tokens ────────────────────────────────────────────────────
-    {
-      sql: `
-        CREATE TABLE IF NOT EXISTS tokens (
-          id              TEXT    PRIMARY KEY,
-          label           TEXT    NOT NULL,
-          jd_hash         TEXT,
-          company         TEXT    DEFAULT '',
-          company_context TEXT    DEFAULT '',
-          field_overrides TEXT    DEFAULT '{}',
-          uses_count      INTEGER DEFAULT 0,
-          max_uses        INTEGER DEFAULT 100,
-          expires_at      INTEGER NOT NULL,
-          created_at      INTEGER NOT NULL,
-          revoked_at      INTEGER
-        )
-      `,
-    },
-    {
-      sql: `CREATE INDEX IF NOT EXISTS idx_tokens_expires ON tokens(expires_at)`,
-    },
+  await client.executeMultiple(`
+    CREATE TABLE IF NOT EXISTS tokens (
+      id              TEXT    PRIMARY KEY,
+      label           TEXT    NOT NULL,
+      jd_hash         TEXT,
+      company         TEXT    DEFAULT '',
+      company_context TEXT    DEFAULT '',
+      field_overrides TEXT    DEFAULT '{}',
+      uses_count      INTEGER DEFAULT 0,
+      max_uses        INTEGER DEFAULT 100,
+      expires_at      INTEGER NOT NULL,
+      created_at      INTEGER NOT NULL,
+      revoked_at      INTEGER
+    );
 
-    // ── Rate limiting (fixed window per token+endpoint) ───────────────────
-    {
-      sql: `
-        CREATE TABLE IF NOT EXISTS rate_limits (
-          token_id      TEXT    NOT NULL,
-          endpoint      TEXT    NOT NULL,
-          window_start  INTEGER NOT NULL,
-          request_count INTEGER DEFAULT 0,
-          PRIMARY KEY (token_id, endpoint)
-        )
-      `,
-    },
-    {
-      sql: `CREATE INDEX IF NOT EXISTS idx_rate_limits_window ON rate_limits(token_id, endpoint, window_start)`,
-    },
+    CREATE INDEX IF NOT EXISTS idx_tokens_expires
+      ON tokens(expires_at);
 
-    // ── Thumbs-up / thumbs-down feedback signals ──────────────────────────
-    {
-      sql: `
-        CREATE TABLE IF NOT EXISTS feedback (
-          id          TEXT    PRIMARY KEY,
-          feedback_id TEXT    NOT NULL,
-          session_id  TEXT,
-          signal      INTEGER NOT NULL,
-          created_at  INTEGER NOT NULL
-        )
-      `,
-    },
-    {
-      sql: `CREATE INDEX IF NOT EXISTS idx_feedback_signal ON feedback(signal)`,
-    },
-  ], 'write');
+    CREATE TABLE IF NOT EXISTS rate_limits (
+      token_id      TEXT    NOT NULL,
+      endpoint      TEXT    NOT NULL,
+      window_start  INTEGER NOT NULL,
+      request_count INTEGER DEFAULT 0,
+      PRIMARY KEY (token_id, endpoint)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_rate_limits_window
+      ON rate_limits(token_id, endpoint, window_start);
+
+    CREATE TABLE IF NOT EXISTS feedback (
+      id          TEXT    PRIMARY KEY,
+      feedback_id TEXT    NOT NULL,
+      session_id  TEXT,
+      signal      INTEGER NOT NULL,
+      created_at  INTEGER NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_feedback_signal
+      ON feedback(signal);
+  `);
 }
+
 
 /**
  * Closes the client and resets the singleton.
