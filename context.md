@@ -1,11 +1,11 @@
 # Context & System Memory — Personal Portfolio Chatbot
 
 ## 0. Phase Tracker
-- **Current Active Phase:** Phase 2 — Guardrails & Chat ✅ COMPLETE
+- **Current Active Phase:** Phase 3 — Portfolio API ✅ COMPLETE
 - **Phase Progress:**
   - [x] Phase 1 — Foundation + Golden Dataset
   - [x] Phase 2 — Guardrails & Chat
-  - [ ] Phase 3 — Portfolio API
+  - [x] Phase 3 — Portfolio API
   - [ ] Phase 4 — Resume Generation
   - [ ] Phase 5 — Student Features
   - [ ] Phase 6 — RAG Mode with Pinecone
@@ -15,25 +15,29 @@
 
 ## 1. Progress Summary
 
-**Just completed:** Phase 2 — Guardrails & Chat
+**Just completed:** Phase 3 — Portfolio API
 
-**All working features (Phase 1 + 2):**
-- Node.js v20.17.0 + Fastify + Zod type provider wired (`@fastify/type-provider-zod`)
+**All working features (Phase 1 + 2 + 3):**
+- Node.js v20.17.0 + Fastify + Zod type provider (`fastify-type-provider-zod`)
 - `profile.json` schema in place (replace Alex Johnson placeholder with real data)
 - `llm-client.js` — ALL Gemini calls routed through here (no direct SDK imports elsewhere)
 - `context.js` — profile XML compiler, relevance scorer, `.profile.version`, chokidar watcher
 - `prompts.js` — all 10 LLM prompt templates (A.1–A.10), pure functions, no side effects
 - `session.js` — in-memory session Map, `isProcessing` concurrency lock, TTL cleanup (1hr)
-- `middleware/auth.js` — admin key (timing-safe comparison) + consent token stub (Phase 3)
+- `db.js` — SQLite singleton (better-sqlite3), WAL mode, `tokens` + `rate_limits` + `feedback` tables
+- `middleware/auth.js` — admin key (timing-safe) + consent token (full SQLite validation in Phase 3)
 - `middleware/sanitize.js` — 12-pattern injection detection + XML sandboxing utility
+- `middleware/ratelimit.js` — SQLite-backed sliding-window rate limiter (token-based)
 - `services/sessionService.js` — session lifecycle, summarization at 2,000 tokens (keeps last 5 turns)
 - `services/guardrailService.js` — 3-layer guardrail (entity/numeric/citation) + fallback builder
-- `services/chatService.js` — full pipeline: intent → context → LLM → guardrail (1 retry) → session
-- `routes/public/chat.js` — `POST /chat` thin wrapper
-- `utils/coldStart.js` — extracted cold-start check (avoids server.js circular dependency)
-- All utilities: `xml.js`, `relevance.js`, `hash.js`, `text.js`, `date.js`
-- 100-pair Golden Q&A dataset (`golden-qa/dataset.json`)
-- Unit + integration tests: utilities, context, guardrail, chat routes, session concurrency
+- `services/chatService.js` — intent → large-body guard → context → LLM → guardrail → session
+- `services/tokenService.js` — issue, validate, revoke, incrementUses, list
+- `services/rateLimitService.js` — fixed-window rate limiting with SQLite UPSERT
+- `services/feedbackService.js` — record thumbs signals, aggregate stats
+- `utils/jdParser.js` — two-pass LLM JD extraction + ATS scoring + in-memory 24h cache
+- Routes: `GET /health`, `GET /config`, `GET /manifest`, `POST /chat`, `POST /job-match`, `POST /feedback`
+- Admin routes: `POST|DELETE|GET /student/tokens`, `GET /admin/reload`
+- Unit + integration tests: utilities, context, guardrail, chat, session concurrency, token auth
 - `Dockerfile` — Node 20.17.0-slim + Typst binary
 - `render.yaml` — Render Blueprint with disk mount for SQLite
 
@@ -57,40 +61,61 @@ d:\Portfolio-backend\
 │   ├── dataset.json            ← 100 Q&A pairs (Phase 1 artifact)
 │   └── README.md
 ├── src/
-│   ├── config.js               ← Zod env validation
+│   ├── config.js               ← Zod env validation (all phases)
 │   ├── context.js              ← XML compiler + relevance scorer + chokidar watcher
+│   ├── db.js                   ← SQLite singleton (better-sqlite3) + WAL + 3-table migration
 │   ├── llm-client.js           ← LLM abstraction (ONLY file that imports @google/generative-ai)
 │   ├── prompts.js              ← ALL 10 prompt templates (A.1–A.10)
 │   ├── session.js              ← in-memory store + concurrency lock + TTL cleanup
-│   ├── server.js               ← Fastify — Zod provider, sanitize hook, chat route, TTL start
+│   ├── server.js               ← Fastify — all routes, Zod provider, sanitize hook, db init
 │   ├── middleware/
-│   │   ├── auth.js             ← adminAuthMiddleware + consentTokenMiddleware (Phase 2 stub)
+│   │   ├── auth.js             ← adminAuthMiddleware + consentTokenMiddleware (full SQLite validation)
+│   │   ├── ratelimit.js        ← tokenRateLimitMiddleware → rateLimitService → 429
 │   │   └── sanitize.js         ← injection detection + sandboxUserInput()
 │   ├── routes/
-│   │   └── public/
-│   │       └── chat.js         ← POST /chat
+│   │   ├── public/
+│   │   │   ├── chat.js         ← POST /chat
+│   │   │   ├── config.js       ← GET /config
+│   │   │   ├── feedback.js     ← POST /feedback
+│   │   │   ├── jobMatch.js     ← POST /job-match
+│   │   │   └── manifest.js     ← GET /manifest
+│   │   └── student/
+│   │       ├── admin.js        ← GET /admin/reload
+│   │       └── tokens.js       ← POST|DELETE|GET /student/tokens
 │   ├── schemas/
 │   │   ├── admin.js
-│   │   ├── chat.js             ← ChatRequestSchema + ChatResponseSchema
-│   │   └── common.js           ← SessionIdSchema, UuidSchema, MessageSchema
+│   │   ├── chat.js             ← ChatRequestSchema
+│   │   ├── common.js           ← SessionIdSchema, UuidSchema, MessageSchema
+│   │   ├── config.js           ← ConfigResponseSchema + ManifestResponseSchema
+│   │   ├── feedback.js         ← FeedbackRequestSchema
+│   │   ├── jobMatch.js         ← JobMatchRequestSchema + JobMatchResponseSchema
+│   │   └── token.js            ← CreateTokenSchema + TokenResponseSchema
 │   ├── services/
-│   │   ├── chatService.js      ← full pipeline orchestrator
+│   │   ├── chatService.js      ← pipeline: intent → large-body → context → LLM → guardrail
+│   │   ├── feedbackService.js  ← recordFeedback, getFeedbackStats
 │   │   ├── guardrailService.js ← 3-layer guardrail + orchestrator
-│   │   └── sessionService.js   ← session lifecycle + summarization + withSessionLock
+│   │   ├── rateLimitService.js ← SQLite fixed-window checkAndRecord
+│   │   ├── sessionService.js   ← session lifecycle + summarization + withSessionLock
+│   │   └── tokenService.js     ← issueToken, validateToken, revokeToken, incrementUses, listTokens
 │   └── utils/
 │       ├── coldStart.js        ← isColdStartPeriod() (extracted from server.js)
 │       ├── date.js
 │       ├── hash.js
+│       ├── jdParser.js         ← two-pass LLM JD extraction + ATS scoring + in-memory cache
 │       ├── relevance.js
 │       ├── text.js
 │       └── xml.js
+├── data/
+│   └── chatbot.db              ← SQLite DB (gitignored, created at runtime)
 └── tests/
     ├── fixtures/
     │   ├── profile-full.json
-    │   └── profile-minimal.json
+    │   ├── profile-minimal.json
+    │   └── sample-jd.txt       ← sample job description for /job-match tests
     ├── integration/
     │   ├── chat-routes.test.js
-    │   └── session-concurrency.test.js
+    │   ├── session-concurrency.test.js
+    │   └── token-auth.test.js  ← Phase 3 token lifecycle + rate limit + route tests
     └── unit/
         ├── context.test.js
         ├── services/
@@ -126,7 +151,7 @@ d:\Portfolio-backend\
 
 **Run commands:**
 ```bash
-npm install                    # install all dependencies (includes compromise, franc-min)
+npm install                    # install all dependencies (includes compromise, franc-min, better-sqlite3)
 npm run dev                    # development (--env-file=.env + node --watch)
 npm start                      # production (env injected by Render/Docker)
 npm test                       # all tests (Jest ESM, --experimental-vm-modules)
@@ -134,13 +159,29 @@ npm run test:unit              # unit tests only
 npm run test:integration       # integration tests only
 ```
 
-**Manual smoke test (after npm run dev):**
+**Manual smoke tests (after `npm run dev`):**
 ```bash
+# Chat (dev — no token required)
 curl -X POST http://localhost:3000/chat \
   -H "Content-Type: application/json" \
   -d '{"message": "Does this candidate know Node.js?", "sessionId": null}'
+
+# Issue a token
+curl -X POST http://localhost:3000/student/tokens \
+  -H "Authorization: Bearer <ADMIN_API_KEY>" \
+  -H "Content-Type: application/json" \
+  -d '{"label": "Test recruiter", "ttlHours": 1}'
+
+# Job match (use tokenId from above)
+curl -X POST http://localhost:3000/job-match \
+  -H "Content-Type: application/json" \
+  -H "X-Consent-Token: tkn_<id>" \
+  -d '{"jobDescription": "Backend engineer with Node.js, PostgreSQL, Docker."}'
+
+# Config + Manifest (no auth)
+curl http://localhost:3000/config
+curl http://localhost:3000/manifest
 ```
-Expected: `reply` contains `[proj-001]`, `guardrailViolation: false`.
 
 ---
 
@@ -549,8 +590,20 @@ curl http://localhost:3000/admin/reload \
 ### Active Zod Schemas
 - `src/config.js` — env var schema
 - `src/schemas/common.js` — `SessionIdSchema`, `UuidSchema`, `MessageSchema`
-- `src/schemas/chat.js` — `ChatRequestSchema`, `ChatResponseSchema`
+- `src/schemas/chat.js` — `ChatRequestSchema`
 - `src/schemas/admin.js` — `AdminAuthHeaderSchema`
+- `src/schemas/token.js` — `CreateTokenSchema`, `TokenResponseSchema`
+- `src/schemas/jobMatch.js` — `JobMatchRequestSchema`, `JobMatchResponseSchema`
+- `src/schemas/feedback.js` — `FeedbackRequestSchema`, `FeedbackResponseSchema`
+- `src/schemas/config.js` — `ConfigResponseSchema`, `ManifestResponseSchema`
+
+### SQLite Tables
+```sql
+tokens      (id, label, company, company_context, field_overrides JSON, uses_count,
+             max_uses, expires_at, created_at, revoked_at)
+rate_limits (token_id, endpoint, window_start, request_count)  ← PK (token_id, endpoint)
+feedback    (id, feedback_id, session_id, signal INT, created_at)
+```
 
 ---
 
@@ -558,23 +611,35 @@ curl http://localhost:3000/admin/reload \
 
 | File | Imports From |
 |---|---|
-| `src/server.js` | `config.js`, `@fastify/type-provider-zod`, `middleware/sanitize.js`, `routes/public/chat.js`, `session.js`, `context.js` (dynamic) |
+| `src/server.js` | `fastify-type-provider-zod`, `config.js`, `middleware/sanitize.js`, all route files, `session.js`, `context.js` (dynamic), `db.js` (dynamic) |
 | `src/routes/public/chat.js` | `services/chatService.js`, `schemas/chat.js`, `utils/coldStart.js`, `middleware/auth.js` |
-| `src/services/chatService.js` | `llm-client.js`, `config.js`, `context.js`, `services/sessionService.js`, `services/guardrailService.js`, `prompts.js`, `middleware/sanitize.js` |
+| `src/routes/public/config.js` | `context.js` |
+| `src/routes/public/manifest.js` | `context.js` |
+| `src/routes/public/feedback.js` | `schemas/feedback.js`, `middleware/auth.js`, `services/feedbackService.js` |
+| `src/routes/public/jobMatch.js` | `schemas/jobMatch.js`, `middleware/auth.js`, `middleware/ratelimit.js`, `utils/coldStart.js`, `context.js`, `utils/jdParser.js` |
+| `src/routes/student/tokens.js` | `schemas/token.js`, `middleware/auth.js`, `services/tokenService.js` |
+| `src/routes/student/admin.js` | `middleware/auth.js`, `context.js` |
+| `src/services/chatService.js` | `llm-client.js`, `config.js`, `context.js`, `sessionService.js`, `guardrailService.js`, `prompts.js`, `middleware/sanitize.js`, `utils/text.js` |
 | `src/services/guardrailService.js` | `compromise`, `llm-client.js`, `config.js`, `prompts.js` |
 | `src/services/sessionService.js` | `session.js`, `llm-client.js`, `config.js`, `prompts.js`, `utils/text.js` |
-| `src/middleware/auth.js` | `crypto` (built-in), `config.js` |
+| `src/services/tokenService.js` | `db.js`, `crypto` |
+| `src/services/rateLimitService.js` | `db.js`, `config.js` |
+| `src/services/feedbackService.js` | `db.js`, `crypto` |
+| `src/middleware/auth.js` | `crypto`, `config.js`, `services/tokenService.js` |
+| `src/middleware/ratelimit.js` | `services/rateLimitService.js` |
 | `src/middleware/sanitize.js` | `utils/xml.js` |
+| `src/utils/jdParser.js` | `llm-client.js`, `config.js`, `utils/hash.js`, `utils/text.js` |
+| `src/db.js` | `better-sqlite3`, `fs`, `path`, `config.js` |
 | `src/context.js` | `utils/xml.js`, `utils/relevance.js`, `utils/hash.js`, `config.js`, `chokidar` |
 | `src/llm-client.js` | `@google/generative-ai` (**only file that imports this**) |
-| `src/utils/coldStart.js` | — (pure, reads `process.env`) |
+| `src/utils/coldStart.js` | — (pure) |
 | `src/config.js` | `zod` |
 | `src/utils/xml.js` | — (pure) |
 | `src/utils/relevance.js` | — (pure) |
 | `src/utils/hash.js` | `crypto`, `fs/promises` |
 | `src/utils/text.js` | — (pure) |
 | `src/utils/date.js` | — (pure) |
-| `src/session.js` | `crypto` (built-in) |
+| `src/session.js` | `crypto` |
 
 ---
 
@@ -583,16 +648,22 @@ curl http://localhost:3000/admin/reload \
 - **ESM everywhere** — `"type": "module"`, all imports use `.js` extension.
 - **Jest + ESM** — `node --experimental-vm-modules`. `jest.setup.js` sets mock env vars via `setupFiles`. Integration tests use `jest.unstable_mockModule` for ESM-safe mocking.
 - **`llm-client.js` is the ONLY `@google/generative-ai` importer** — all others call `llm.generate()` / `llm.generateStream()`.
-- **Zod type provider** — `serializerCompiler` + `validatorCompiler` from `@fastify/type-provider-zod` registered in `server.js` for schema-driven route validation.
+- **Zod type provider** — `serializerCompiler` + `validatorCompiler` from `fastify-type-provider-zod` (unscoped package, not `@fastify/`) registered in `server.js`.
 - **`isColdStartPeriod()` lives in `utils/coldStart.js`** — extracted from `server.js` to break the `server.js → routes → server.js` circular dependency.
-- **`releaseLock()` takes `sessionId` (not session object)** — ensures we call release on the current Map reference, not a stale copy made before `updateSession` ran `Object.assign`.
+- **`releaseLock()` takes `sessionId` (not session object)** — ensures call release on the current Map reference, not a stale copy from before `Object.assign`.
 - **Layer 2 (numeric guardrail) skips when Layer 1 fails** — avoids paying LLM cost for obviously bad answers.
+- **Layer 2 strips citation brackets before number extraction** — prevents `001` in `[exp-001]` from being treated as a numeric claim.
 - **Layer 2 capped at 5 numbers per response** — prevents runaway LLM calls.
 - **1 guardrail retry max** — on second violation, suppress and set `guardrailViolation: true`.
-- **Streaming + guardrail** — `generateStream()` is called but the full accumulated return value is used; guardrail runs on complete text before returning to client (no true SSE in Phase 2).
-- **`consentTokenMiddleware` is a stub** — attached as per-route `preHandler` on `/chat`. Sets `request.token`, `request.fieldOverrides`, `request.companyContext` to empty defaults. Full validation comes in Phase 3.
+- **Streaming + guardrail** — `generateStream()` accumulates full response; guardrail runs before returning to client (no true SSE in Phase 3).
+- **`consentTokenMiddleware` — dev bypass, prod enforced** — no `X-Consent-Token` in dev allows `npm run dev` without issuing a token. Token present in any env → full SQLite validation.
+- **Rate limiter uses fixed-window UPSERT** — single SQLite row per `(token_id, endpoint)`; window resets when `window_start + windowMs < now`. Atomic via `db.transaction()`.
+- **Token IDs are plain UUIDs** with `tkn_` prefix — AES-256-GCM encryption deferred to Phase 7.
+- **JD cache key = `sha256(jd) + profileVersion`** — automatically invalidated when `profile.json` changes.
+- **Large-body auto-routing at 1500 tokens** — messages over 1500 tokens in `/chat` are redirected to `/job-match` without calling the primary LLM.
 - **TTL cleanup skipped in test mode** — `startTTLCleanup()` returns early when `NODE_ENV=test`.
 - **chokidar watcher skipped in test mode** — `startProfileWatcher()` returns early when `NODE_ENV=test`.
+- **SQLite tests use `process.env.DATABASE_PATH = ':memory:'`** — set before `db.js` import so the singleton opens an in-memory database.
 - **Golden Q&A JSON uses JS comments** — not valid JSON. TODO Phase 7: strip before CI hallu regression runner.
 - **`franc-min` installed but unused** — reserved for i18n language detection guard in Phase 7.
 
@@ -628,26 +699,17 @@ Attempt 2: LLM → guardrail fails → suppress, guardrailViolation: true
 
 ---
 
-## 9. Next Immediate Steps (Phase 3)
+## 9. Next Immediate Steps (Phase 4)
 
 Start **only** when instructed:
 
-1. Install: `better-sqlite3`
-2. `src/db.js` — SQLite setup: `tokens`, `rate_limits`, `feedback` tables; WAL mode
-3. `src/schemas/token.js` — token create/validate/fieldOverrides schemas
-4. `src/schemas/jobMatch.js` — POST /job-match request/response
-5. `src/schemas/feedback.js` — POST /feedback schema
-6. `src/services/tokenService.js` — issue, validate, revoke, increment; AES-256-GCM encryption stub
-7. `src/services/rateLimitService.js` — SQLite sliding-window rate limiter
-8. `src/services/feedbackService.js` — store thumbs signals
-9. `src/middleware/ratelimit.js` — thin wrapper → rateLimitService → 429
-10. `src/utils/jdParser.js` — two-pass JD keyword extraction + ATS check
-11. `src/routes/public/config.js` — `GET /config`
-12. `src/routes/public/manifest.js` — `GET /manifest`
-13. `src/routes/public/jobMatch.js` — `POST /job-match` (JD hash cache)
-14. `src/routes/public/feedback.js` — `POST /feedback`
-15. `src/routes/student/tokens.js` — `POST/DELETE /student/tokens`
-16. Harden `consentTokenMiddleware` — full SQLite token validation + `fieldOverrides` loading
-17. Add `resetExisting` session-reset flow to `/chat` (rate-limited per token)
-18. `GET /config`, comparison hard-block + large-body auto-routing in `chatService.js`
-19. Tests: `token-auth.test.js`
+1. Create `resume-template.typ` — Typst template with variable slots for all profile sections
+2. `src/utils/resumeSelector.js` — deterministic content scorer (skill overlap × recency × impact, no LLM)
+3. `src/utils/atsChecker.js` — pre-render ATS keyword check, populates `omittedKeywords`
+4. `src/services/resumeService.js` — orchestrate: JD parse (reuse Phase 3 cache) → select → render → Cloudinary upload
+5. `src/schemas/resume.js` — `ResumeRequestSchema`, `ResumeResponseSchema`
+6. `src/routes/public/resume.js` — `POST /resume`
+7. Update `server.js` — register `/resume` route
+8. Add Cloudinary upload helper (SDK already in `package.json`)
+9. Add per-token resume rate limiting: 5 requests / 24 hours (config: `RATE_LIMIT_RESUME_DAILY_MAX`)
+10. Tests: `resume.test.js` — mock Typst + Cloudinary

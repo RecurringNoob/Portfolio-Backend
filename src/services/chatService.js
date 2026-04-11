@@ -31,6 +31,7 @@ import {
   buildRecruiterUserPrompt,
 } from '../prompts.js';
 import { sandboxUserInput } from '../middleware/sanitize.js';
+import { countTokens } from '../utils/text.js';
 
 // ── Fixed Responses (no LLM call) ─────────────────────────────────────────
 

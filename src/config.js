@@ -92,10 +92,10 @@ try {
  * See Section 11.1 of the design document for routing rationale.
  */
 export const MODELS = Object.freeze({
-  /** Gemini 2.0 Flash — final chat responses, resume generation */
-  PRIMARY: 'gemini-2.0-flash',
-  /** Gemini 1.5 Flash — JD parsing, query expansion, summarization, guardrail verifier */
-  AUXILIARY: 'gemini-1.5-flash',
+  /** Gemini 2.5 Flash — primary model for chat + resume (1.5/2.0 retired April 2026) */
+  PRIMARY: 'gemini-2.5-flash',
+  /** Gemini 2.5 Flash — auxiliary tasks: JD parsing, summarization, guardrail verifier */
+  AUXILIARY: 'gemini-2.5-flash',
 });
 
 export default config;

@@ -1,58 +1,255 @@
 {
-  "name": "Alex Johnson",
-  "headline": "Backend-focused CS student, graduating 2026",
+  "name": "Tanmay Khandelwal",
+  "headline": "Full Stack & AI/ML Engineer, graduating 2027",
   "education": {
-    "degree": "B.Tech Computer Science",
-    "institution": "XYZ University",
-    "duration": "2022–2026",
-    "gpa": "8.7 / 10"
+    "degree": "B.Tech Computer Science & Engineering",
+    "institution": "University (2023–2027)",
+    "duration": "2023–2027",
+    "gpa": 8.27
   },
-  "skills": ["Node.js", "React", "MongoDB", "Python", "Docker", "Redis"],
+  "skills": [
+    "Node.js",
+    "Express",
+    "MongoDB",
+    "Mongoose",
+    "React",
+    "TypeScript",
+    "Python",
+    "Docker",
+    "Socket.IO",
+    "WebRTC",
+    "Redux Toolkit",
+    "Supabase",
+    "PostgreSQL",
+    "Tailwind CSS",
+    "scikit-learn",
+    "TensorFlow",
+    "PyTorch",
+    "spaCy",
+    "OpenCV",
+    "Java",
+    "Zod",
+    "REST API",
+    "Git"
+  ],
   "projects": [
     {
       "id": "proj-001",
-      "title": "CampusChat",
-      "description": "Real-time chat application with OAuth2.0 and Redis session management.",
-      "tech": ["Node.js", "Socket.io", "Redis", "MongoDB"],
-      "impact": "Deployed and used by 200+ students during pilot phase.",
-      "role": "Backend Developer",
-      "repoUrl": "https://github.com/alexj/campuschat",
-      "period": "2024-Q3",
+      "title": "Student-Verified Video Platform",
+      "description": "Production-ready WebRTC communication platform with P2P video, random matching, watch parties, and real-time chat. Architected with Redux, Socket.IO signaling, and deterministic lifecycle management. Features dynamic device switching and synchronized media playback.",
+      "tech": [
+        "React",
+        "WebRTC",
+        "Socket.IO",
+        "Redux Toolkit",
+        "Node.js"
+      ],
+      "impact": "Production-grade real-time communication platform with synchronized media playback.",
+      "role": "Full Stack Engineer",
+      "repoUrl": "#",
+      "period": "2024",
       "starBullets": [
-        "Architected a real-time WebSocket backend serving 200+ concurrent users, achieving sub-100ms message delivery under load.",
-        "Reduced session lookup latency by 60% by migrating from cookie-based auth to Redis-backed session tokens."
+        "Built peer-to-peer WebRTC video engine with track replacement, screen sharing, and multi-participant support using a single-instance socket architecture for clean offer/answer/ICE signaling.",
+        "Implemented host-controlled synchronized watch party playback with drift correction, achieving deterministic lifecycle management across all connected peers."
       ]
+    },
+    {
+      "id": "proj-002",
+      "title": "Supabase E-Commerce Platform",
+      "description": "Full-stack e-commerce with role-based pricing, phone authentication, and WhatsApp checkout. Normalized PostgreSQL with RLS, cart/wishlist persistence, and category browsing.",
+      "tech": [
+        "React",
+        "TypeScript",
+        "Supabase",
+        "PostgreSQL",
+        "Tailwind CSS"
+      ],
+      "impact": "Production-ready e-commerce platform with secure multi-role access and WhatsApp-based checkout flow.",
+      "role": "Full Stack Developer",
+      "repoUrl": "#",
+      "period": "2024",
+      "starBullets": [
+        "Architected normalized PostgreSQL schemas with Row Level Security policies, debugging recursive RLS issues and improving access-control reliability to 100%.",
+        "Built a WhatsApp checkout integration with full order persistence before Click-to-Chat redirect, enabling a zero-friction purchase flow without a payment gateway."
+      ]
+    },
+    {
+      "id": "proj-003",
+      "title": "React PDF Editor Pro",
+      "description": "Browser-based PDF annotation suite with layered canvas architecture. Non-destructive editing, coordinate normalization, undo/redo, and burn-in export. 100% client-side with zero backend dependencies.",
+      "tech": [
+        "React",
+        "PDF.js",
+        "Canvas API",
+        "jsPDF"
+      ],
+      "impact": "Zero-backend PDF annotation tool maintaining 60fps rendering across zoom levels.",
+      "role": "Frontend Engineer",
+      "repoUrl": "#",
+      "period": "2024",
+      "starBullets": [
+        "Engineered a dual-layer rendering system (static PDF + dynamic annotation canvas) achieving 60fps performance with coordinate normalization preserving vector sharpness at all zoom levels.",
+        "Built a compositing export pipeline that merges the PDF base layer and annotation canvas into a single downloadable file entirely client-side, eliminating any backend dependency."
+      ]
+    },
+    {
+      "id": "proj-004",
+      "title": "Fake News Detection System",
+      "description": "Comprehensive ML pipeline for misinformation detection using TF-IDF, VADER sentiment, spaCy semantic vectors, and BERT embeddings. Compared Naive Bayes, SVM, Random Forest, LSTM, and BERT models.",
+      "tech": [
+        "Python",
+        "scikit-learn",
+        "BERT",
+        "LSTM",
+        "spaCy",
+        "VADER",
+        "TensorFlow"
+      ],
+      "impact": "Achieved 97.6% classification accuracy with SVM using combined feature embeddings.",
+      "role": "Data Scientist",
+      "repoUrl": "#",
+      "period": "2024",
+      "starBullets": [
+        "Engineered a multi-modal NLP feature pipeline combining TF-IDF, VADER sentiment scores, spaCy semantic vectors, and BERT embeddings, benchmarking 5+ models to reach 97.6% accuracy with SVM.",
+        "Built an RSS news scraper aggregating data from 15+ sources using feedparser and BeautifulSoup with retry mechanisms, forming the entire training dataset from scratch."
+      ]
+    },
+    {
+      "id": "proj-005",
+      "title": "Travel Agency Billing System",
+      "description": "Production-grade Java desktop application with wizard-style CardLayout interface, custom Graphics2D components, and Apache PDFBox integration. Implemented MVC architecture with centralized session management and BigDecimal financial precision.",
+      "tech": [
+        "Java",
+        "Swing",
+        "Apache PDFBox",
+        "MVC",
+        "Graphics2D"
+      ],
+      "impact": "Production billing system with precise financial calculations and dynamic PDF invoice generation.",
+      "role": "Software Engineer",
+      "repoUrl": "#",
+      "period": "2024",
+      "starBullets": [
+        "Built a custom flat-design UI framework from scratch using Graphics2D with rounded borders, drop shadows, and anti-aliasing, eliminating dependency on third-party component libraries.",
+        "Implemented BigDecimal-based financial calculation engine and a dynamic PDF coordinate mapping system for variable-length itinerary invoices with precise element positioning."
+      ]
+    },
+    {
+      "id": "proj-006",
+      "title": "Object Detection Threshold Analysis",
+      "description": "Comparative study of Faster R-CNN, YOLOv5, and YOLOv8 on aerial traffic imagery. Conducted threshold sensitivity analysis (0.1–0.9), IoU-based NMS evaluation, and per-class detection frequency visualization.",
+      "tech": [
+        "PyTorch",
+        "YOLOv5",
+        "YOLOv8",
+        "Torchvision",
+        "OpenCV",
+        "Matplotlib"
+      ],
+      "impact": "Quantified precision-recall trade-offs across 3 architectures to guide model selection for aerial detection tasks.",
+      "role": "Computer Vision Engineer",
+      "repoUrl": "#",
+      "period": "2024",
+      "starBullets": [
+        "Benchmarked Faster R-CNN vs YOLOv5 vs YOLOv8 on the same aerial traffic dataset, conducting confidence threshold sweeps from 0.1–0.9 with per-class frequency line plots to expose architecture-specific detection biases.",
+        "Analyzed the impact of Non-Maximum Suppression and IoU thresholds on overlapping bounding box retention, producing actionable trade-off findings across all three architectures."
+      ]
+    },
+    {
+      "id": "proj-007",
+      "title": "Predictive Maintenance System",
+      "description": "ML-powered system classifying machine failure types from IoT sensor data. Performed EDA, feature engineering with OrdinalEncoder/StandardScaler, and hyperparameter tuning for Random Forest. Containerized preprocessing pipeline.",
+      "tech": [
+        "Python",
+        "scikit-learn",
+        "Random Forest",
+        "Pandas",
+        "Docker"
+      ],
+      "impact": "Containerized ML pipeline ready for production deployment on industrial IoT sensor streams.",
+      "role": "ML Engineer",
+      "repoUrl": "#",
+      "period": "2023",
+      "starBullets": [
+        "Designed an end-to-end ML pipeline with ordinal encoding, feature standardization, and grid-search hyperparameter tuning for a Random Forest classifier on multi-class machine failure data.",
+        "Containerized the full preprocessing and inference workflow with Docker, enabling reproducible production deployment independent of environment configuration."
+      ]
+    },
+    {
+      "id": "proj-008",
+      "title": "Blog Platform with Appwrite",
+      "description": "Full-featured blogging platform with React frontend and Appwrite backend. User authentication, rich text editing, comment system, and responsive design.",
+      "tech": [
+        "React",
+        "Appwrite",
+        "Tailwind CSS"
+      ],
+      "impact": "End-to-end content platform with BaaS-powered auth and rich text publishing.",
+      "role": "Full Stack Developer",
+      "repoUrl": "#",
+      "period": "2023",
+      "starBullets": []
+    },
+    {
+      "id": "proj-009",
+      "title": "College Management System",
+      "description": "Community engagement platform with Node.js/Express backend. Dynamic content rendering, club announcements, member sign-ups, and cross-device accessibility.",
+      "tech": [
+        "React",
+        "Node.js",
+        "Express",
+        "MongoDB"
+      ],
+      "impact": "Cross-device accessible platform for club management and community engagement.",
+      "role": "Full Stack Developer",
+      "repoUrl": "#",
+      "period": "2023",
+      "starBullets": []
     }
   ],
   "experience": [
     {
       "id": "exp-001",
-      "title": "Software Engineering Intern",
-      "company": "TechCorp",
-      "duration": "Summer 2025",
-      "description": "Developed internal dashboard APIs, reducing manual data entry by 40%.",
-      "tech": ["Python", "FastAPI", "PostgreSQL"],
+      "title": "Backend Developer Intern",
+      "company": "Mentox Technologies Pvt. Ltd.",
+      "duration": "2024–2025 (6 Months)",
+      "description": "Designed and developed scalable backend services for an intelligent ERP platform. Built RESTful APIs, optimized database schemas, and implemented automation workflows using Node.js, Express, and MongoDB.",
+      "tech": [
+        "Node.js",
+        "Express",
+        "MongoDB",
+        "Mongoose",
+        "Zod",
+        "REST API",
+        "Git"
+      ],
       "starBullets": [
-        "Built 12 internal REST API endpoints in FastAPI, cutting manual data-entry workflows by 40% across 3 departments."
+        "Designed and built RESTful Express.js endpoints with Zod-based validation and reusable service layers, enabling seamless data flow across ERP modules in a microservices-aligned architecture.",
+        "Architected Mongoose schemas with pre-save hooks, multi-field validation, and indexing strategies that improved query performance and enforced data integrity across large-scale datasets.",
+        "Implemented automated allocation and sectioning algorithms to handle complex grouping workflows, replacing manual processes and reducing edge-case failure rates significantly."
       ]
     }
   ],
   "achievements": [
-    "Top 5% globally on Codeforces",
-    "Winner — ABC Hackathon 2024 (team of 4)"
+    "ACM Student Chapter Web Development Lead — organized major hackathons, mentored 50+ junior students, managed 20-person volunteer team",
+    "Deployed and maintained the ACM Club's official website"
   ],
   "links": {
-    "github": "https://github.com/alexj",
-    "linkedin": "https://linkedin.com/in/alexj",
-    "portfolio": "https://alexj.dev"
+    "github": "#",
+    "linkedin": "#",
+    "portfolio": "#"
   },
   "preferences": {
-    "targetRoles": ["Backend Engineer", "Full Stack Engineer"],
-    "targetIndustries": ["Fintech", "Developer Tools"],
-    "openToRelocation": true
+    "targetRoles": [
+      "Backend Engineer",
+      "Full Stack Engineer",
+      "AI/ML Engineer"
+    ],
+    "targetIndustries": [],
+    "openToRelocation": null
   },
   "defaultSharePreferences": {
-    "includeGpa": true,
+    "includeGpa": false,
     "includeEmail": false,
     "includePhone": false
   }
