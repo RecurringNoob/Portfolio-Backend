@@ -9,7 +9,6 @@
 import { chat }               from '../../services/chatService.js';
 import { ChatRequestSchema }  from '../../schemas/chat.js';
 import { isColdStartPeriod }  from '../../utils/coldStart.js';
-import { consentTokenMiddleware } from '../../middleware/auth.js';
 
 /**
  * @param {import('fastify').FastifyInstance} fastify
@@ -19,7 +18,6 @@ export default async function chatRoute(fastify) {
     schema: {
       body: ChatRequestSchema,
     },
-    preHandler: [consentTokenMiddleware],
   }, async (request, reply) => {
     // Cold-start protection window (Section 13.1)
     if (isColdStartPeriod()) {
@@ -33,8 +31,8 @@ export default async function chatRoute(fastify) {
         message:        request.body.message,
         sessionId:      request.body.sessionId ?? null,
         resetExisting:  request.body.resetExisting ?? false,
-        fieldOverrides: request.fieldOverrides ?? {},   // set by consentTokenMiddleware
-        companyContext: request.companyContext  ?? '',  // set by consentTokenMiddleware
+        fieldOverrides: {},
+        companyContext: '',
         ip:             request.ip,
       });
 

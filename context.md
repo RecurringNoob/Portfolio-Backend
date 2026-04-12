@@ -196,7 +196,7 @@ curl http://localhost:3000/manifest
 | Header | Required on | Value |
 |---|---|---|
 | `Content-Type` | All `POST` | `application/json` |
-| `X-Consent-Token` | `/chat`, `/job-match`, `/feedback` | Token ID (`tkn_<uuid>`) issued via `POST /student/tokens`. **Optional in `NODE_ENV=development`, required in production.** |
+| `X-Consent-Token` | `/job-match`, `/feedback` | Token ID (`tkn_<uuid>`) issued via `POST /student/tokens`. **Optional in `NODE_ENV=development`, required in production.** |
 | `Authorization` | `/student/*`, `/admin/*` | `Bearer <ADMIN_API_KEY>` |
 
 **Standard error envelope (all non-2xx):**

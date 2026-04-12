@@ -32,7 +32,6 @@ export async function initDb() {
 
   const url = process.env.TURSO_DATABASE_URL ?? 'file:./data/chatbot.db';
   const authToken = process.env.TURSO_AUTH_TOKEN ?? undefined;
-
   _client = createClient({ url, authToken });
 
   // Optional: quick connection test
