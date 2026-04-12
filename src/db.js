@@ -45,8 +45,8 @@ export function getDb() {
 export async function initDb() {
   if (_client) return _client;
 
-  const url       = process.env.TURSO_DATABASE_URL ?? 'file:./data/chatbot.db';
-  const authToken = process.env.TURSO_AUTH_TOKEN   ?? undefined;
+  const url = process.env.TURSO_DATABASE_URL ?? 'file:./data/chatbot.db';
+  const authToken = process.env.TURSO_AUTH_TOKEN ?? undefined;
 
   _client = createClient({ url, authToken });
 
@@ -55,15 +55,17 @@ export async function initDb() {
 }
 
 /**
- * Runs all CREATE TABLE / INDEX statements idempotently via executeMultiple().
- * executeMultiple() accepts a semicolon-separated SQL string — ideal for migrations.
+ * Runs all CREATE TABLE / INDEX statements using a transaction batch.
+ * This is safer than executeMultiple and avoids HTTP 400 string parsing errors.
  *
  * @private
  * @param {import('@libsql/client').Client} client
  */
 async function _migrate(client) {
-  await client.executeMultiple(`
-    CREATE TABLE IF NOT EXISTS tokens (
+  // Pass an array of individual SQL statements without trailing semicolons.
+  // Using 'write' mode ensures they execute atomically in a transaction.
+  await client.batch([
+    `CREATE TABLE IF NOT EXISTS tokens (
       id              TEXT    PRIMARY KEY,
       label           TEXT    NOT NULL,
       jd_hash         TEXT,
@@ -75,35 +77,34 @@ async function _migrate(client) {
       expires_at      INTEGER NOT NULL,
       created_at      INTEGER NOT NULL,
       revoked_at      INTEGER
-    );
+    )`,
 
-    CREATE INDEX IF NOT EXISTS idx_tokens_expires
-      ON tokens(expires_at);
+    `CREATE INDEX IF NOT EXISTS idx_tokens_expires 
+      ON tokens(expires_at)`,
 
-    CREATE TABLE IF NOT EXISTS rate_limits (
+    `CREATE TABLE IF NOT EXISTS rate_limits (
       token_id      TEXT    NOT NULL,
       endpoint      TEXT    NOT NULL,
       window_start  INTEGER NOT NULL,
       request_count INTEGER DEFAULT 0,
       PRIMARY KEY (token_id, endpoint)
-    );
+    )`,
 
-    CREATE INDEX IF NOT EXISTS idx_rate_limits_window
-      ON rate_limits(token_id, endpoint, window_start);
+    `CREATE INDEX IF NOT EXISTS idx_rate_limits_window 
+      ON rate_limits(token_id, endpoint, window_start)`,
 
-    CREATE TABLE IF NOT EXISTS feedback (
+    `CREATE TABLE IF NOT EXISTS feedback (
       id          TEXT    PRIMARY KEY,
       feedback_id TEXT    NOT NULL,
       session_id  TEXT,
       signal      INTEGER NOT NULL,
       created_at  INTEGER NOT NULL
-    );
+    )`,
 
-    CREATE INDEX IF NOT EXISTS idx_feedback_signal
-      ON feedback(signal);
-  `);
+    `CREATE INDEX IF NOT EXISTS idx_feedback_signal 
+      ON feedback(signal)`
+  ], "write");
 }
-
 
 /**
  * Closes the client and resets the singleton.
