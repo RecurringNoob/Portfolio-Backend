@@ -22,6 +22,7 @@ jest.unstable_mockModule('../../src/llm-client.js', () => ({
 jest.unstable_mockModule('../../src/context.js', () => ({
   initContext:        jest.fn().mockResolvedValue(undefined),
   startProfileWatcher: jest.fn(),
+  getProfileVersion:  jest.fn().mockReturnValue('abc123'),
   getProfile:         jest.fn().mockReturnValue({
     name:        'Alex Johnson',
     skills:      ['Node.js', 'Redis'],
@@ -29,8 +30,16 @@ jest.unstable_mockModule('../../src/context.js', () => ({
     experience:  [{ id: 'exp-001', title: 'Software Engineering Intern', company: 'TechCorp', tech: ['Python'] }],
     achievements: ['Top 5% Codeforces'],
   }),
+  getVisibleProfile:  jest.fn().mockImplementation(() => ({
+    name:        'Alex Johnson',
+    skills:      ['Node.js', 'Redis'],
+    projects:    [{ id: 'proj-001', title: 'CampusChat', tech: ['Node.js', 'Redis'] }],
+    experience:  [{ id: 'exp-001', title: 'Software Engineering Intern', company: 'TechCorp', tech: ['Python'] }],
+    achievements: ['Top 5% Codeforces'],
+  })),
   buildContextForQuery: jest.fn().mockReturnValue({
     mostRelevant:   '<skills>Node.js, Redis</skills>',
+    otherSections:  '<projects></projects>',
     fullProfile:    '<candidate_profile><skills>Node.js, Redis</skills></candidate_profile>',
     scores:         { skills: 0.8 },
     profileVersion: 'abc123',
@@ -165,5 +174,10 @@ describe('POST /chat — health check', () => {
     const res = await server.inject({ method: 'GET', url: '/health' });
     expect(res.statusCode).toBe(200);
     expect(JSON.parse(res.body)).toHaveProperty('status', 'ok');
+  });
+
+  it('allows any origin by default (no CORS_ORIGINS set)', async () => {
+    const res = await server.inject({ method: 'GET', url: '/health', headers: { origin: 'https://anything.example' } });
+    expect(res.headers['access-control-allow-origin']).toBe('*');
   });
 });

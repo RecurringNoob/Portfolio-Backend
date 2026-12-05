@@ -71,8 +71,24 @@ const envSchema = z.object({
   // ── Context Relevance ────────────────────────────────────
   RELEVANCE_THRESHOLD: z.string().default('0.2').transform(Number),
 
-  // ── Cold Start Protection ────────────────────────────────
-  COLD_START_WINDOW_SECONDS: z.string().default('30').transform(Number),
+  // ── Public chat abuse protection ─────────────────────────
+  // (per-IP and per-session limits reuse RATE_LIMIT_IP_PER_MINUTE / RATE_LIMIT_SESSION_MAX above;
+  //  the session limit is per HOUR)
+  CHAT_GLOBAL_PER_MINUTE: z.string().default('60').transform(Number),
+  CHAT_DAILY_LLM_LIMIT:   z.string().default('800').transform(Number),
+
+  // ── Deployment ───────────────────────────────────────────
+  // Public URL of the portfolio website (used for resume/contact/source links in replies).
+  PORTFOLIO_URL: z.preprocess((v) => (v === '' ? undefined : v), z.string().url().optional()),
+  // Comma-separated browser origins allowed to call the API. Unset = any origin (*).
+  CORS_ORIGINS: z.string().optional(),
+  // Fastify trustProxy: "true", "false", or a number of proxy hops. Unset = true in production.
+  TRUST_PROXY: z.string().optional(),
+
+  // ── Cold Start Protection (legacy, off by default) ───────
+  // The server only starts listening AFTER the database and profile are loaded, so there is
+  // nothing left to protect. Render's own wake-up delay is separate and not affected by this.
+  COLD_START_WINDOW_SECONDS: z.string().default('0').transform(Number),
 });
 
 let config;

@@ -15,6 +15,7 @@
  */
 
 import { GoogleGenerativeAI, HarmCategory, HarmBlockThreshold } from '@google/generative-ai';
+import { withRetry, withTimeout } from './utils/resilience.js';
 
 // ── Safety settings ────────────────────────────────────────────────────────
 // Turn off Gemini's built-in safety filters for our use case.
@@ -64,12 +65,13 @@ class LLMClient {
    * @param {string} [options.systemPrompt] - System instruction
    * @param {number} [options.temperature=0.3]
    * @param {number} [options.maxTokens=1000]
+   * @param {number} [options.timeoutMs=20000] - Per-attempt timeout. Transient errors (429/503/network) are retried once.
    * @returns {Promise<string>} Generated text
    */
-  async generate({ model, prompt, systemPrompt, temperature = 0.3, maxTokens = 1000 }) {
+  async generate({ model, prompt, systemPrompt, temperature = 0.3, maxTokens = 1000, timeoutMs = 20_000 }) {
     switch (this.provider) {
       case 'gemini':
-        return this._geminiGenerate(model, prompt, systemPrompt, temperature, maxTokens);
+        return this._geminiGenerate(model, prompt, systemPrompt, temperature, maxTokens, timeoutMs);
       default:
         throw new Error(`generate() not implemented for provider: ${this.provider}`);
     }
@@ -86,12 +88,13 @@ class LLMClient {
    * @param {number} [options.temperature=0.3]
    * @param {number} [options.maxTokens=2000]
    * @param {(chunk: string) => void} options.onChunk - Called with each text chunk
+   * @param {number} [options.timeoutMs=30000] - Per-attempt timeout.
    * @returns {Promise<string>} Full accumulated text
    */
-  async generateStream({ model, prompt, systemPrompt, temperature = 0.3, maxTokens = 2000, onChunk }) {
+  async generateStream({ model, prompt, systemPrompt, temperature = 0.3, maxTokens = 2000, onChunk, timeoutMs = 30_000 }) {
     switch (this.provider) {
       case 'gemini':
-        return this._geminiStream(model, prompt, systemPrompt, temperature, maxTokens, onChunk);
+        return this._geminiStream(model, prompt, systemPrompt, temperature, maxTokens, onChunk, timeoutMs);
       default:
         throw new Error(`generateStream() not implemented for provider: ${this.provider}`);
     }
@@ -102,7 +105,7 @@ class LLMClient {
   /**
    * @private
    */
-  async _geminiGenerate(model, prompt, systemPrompt, temperature, maxTokens) {
+  async _geminiGenerate(model, prompt, systemPrompt, temperature, maxTokens, timeoutMs) {
     const genModel = this._client.getGenerativeModel({
       model,
       ...(systemPrompt ? { systemInstruction: systemPrompt } : {}),
@@ -110,14 +113,16 @@ class LLMClient {
       safetySettings: SAFETY_SETTINGS,
     });
 
-    const result = await genModel.generateContent(prompt);
-    return result.response.text();
+    return withRetry(() => withTimeout(async () => {
+      const result = await genModel.generateContent(prompt);
+      return result.response.text();
+    }, timeoutMs));
   }
 
   /**
    * @private
    */
-  async _geminiStream(model, prompt, systemPrompt, temperature, maxTokens, onChunk) {
+  async _geminiStream(model, prompt, systemPrompt, temperature, maxTokens, onChunk, timeoutMs) {
     const genModel = this._client.getGenerativeModel({
       model,
       ...(systemPrompt ? { systemInstruction: systemPrompt } : {}),
@@ -125,16 +130,22 @@ class LLMClient {
       safetySettings: SAFETY_SETTINGS,
     });
 
-    const result = await genModel.generateContentStream(prompt);
-    let fullText = '';
+    const run = () => withTimeout(async () => {
+      const result = await genModel.generateContentStream(prompt);
+      let fullText = '';
 
-    for await (const chunk of result.stream) {
-      const text = chunk.text();
-      fullText += text;
-      if (onChunk) onChunk(text);
-    }
+      for await (const chunk of result.stream) {
+        const text = chunk.text();
+        fullText += text;
+        if (onChunk) onChunk(text);
+      }
 
-    return fullText;
+      return fullText;
+    }, timeoutMs);
+
+    // Retrying after chunks were already pushed to a consumer would duplicate output,
+    // so only retry when nobody is listening to the stream.
+    return onChunk ? run() : withRetry(run);
   }
 }
 

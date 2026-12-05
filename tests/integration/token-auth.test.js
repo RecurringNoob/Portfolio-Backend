@@ -31,8 +31,17 @@ jest.unstable_mockModule('../../src/context.js', () => ({
     achievements: ['Top 5% Codeforces'],
   }),
   getProfileVersion: jest.fn().mockReturnValue('cf0e5ed3abc12345'),
+  getVisibleProfile: jest.fn().mockImplementation(() => ({
+    name:        'Alex Johnson',
+    headline:    'Full Stack Developer',
+    skills:      ['Node.js', 'Redis', 'MongoDB', 'Python'],
+    projects:    [{ id: 'proj-001', title: 'CampusChat', tech: ['Node.js', 'Redis'] }],
+    experience:  [{ id: 'exp-001', title: 'Software Engineering Intern', company: 'TechCorp', tech: ['Python', 'FastAPI'] }],
+    achievements: ['Top 5% Codeforces'],
+  })),
   buildContextForQuery: jest.fn().mockReturnValue({
     mostRelevant:   '<skills>Node.js, Redis</skills>',
+    otherSections:  '',
     fullProfile:    '<candidate_profile></candidate_profile>',
     scores:         {},
     profileVersion: 'cf0e5ed3abc12345',
@@ -40,8 +49,7 @@ jest.unstable_mockModule('../../src/context.js', () => ({
   getFullProfileXml: jest.fn().mockReturnValue('<candidate_profile></candidate_profile>'),
 }));
 
-// ── Use in-memory Turso client for test isolation ─────────────────────────
-process.env.TURSO_DATABASE_URL = ':memory:';
+// ── Isolated database: jest.setup.js points TURSO_DATABASE_URL at a unique temp file ──
 delete process.env.TURSO_AUTH_TOKEN;
 
 // ── Dynamic imports after mocks ───────────────────────────────────────────

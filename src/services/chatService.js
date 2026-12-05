@@ -6,76 +6,105 @@
  * Pipeline per request (full-context mode):
  *  1. Session — get or create, apply resetExisting
  *  2. Concurrency lock — 429 if session is mid-request
- *  3. Intent — keyword classification, hard-block comparisons
- *  4. Context — buildContextForQuery → most_relevant + full_profile XML
- *  5. Prompt — system prompt + user prompt with sandboxed user input
- *  6. LLM — llm.generateStream() → accumulate full response
- *  7. Guardrails — all 3 layers, retry once on violation
- *  8. Session update — appendTurn (triggers summarization if needed)
- *  9. Return — reply, sessionId, sourcesUsed, feedbackId, guardrailViolation
+ *  3. Intent — deterministic routing (services/intent.js). Greetings, farewells, resume and
+ *             contact requests and comparisons are answered WITHOUT the LLM.
+ *  4. Budget — the daily LLM budget is only checked for messages that would call the LLM
+ *  5. Context — buildContextForQuery → most_relevant + remaining sections (sent once)
+ *  6. LLM — llm.generateStream(), guardrails on the VISIBLE profile. On a content violation
+ *            (company/title/skill/numeric) retry ONCE, telling the model what to remove.
+ *  7. Session update — appendTurn (triggers summarization if needed)
+ *  8. Return — clean reply (citation tags stripped), structured `sources`, `links`, and
+ *             the legacy fields (sourcesUsed, feedbackId, guardrailViolation)
  */
 
 import { randomUUID } from 'crypto';
 import { llm }    from '../llm-client.js';
-import { MODELS } from '../config.js';
-import { getProfile, buildContextForQuery } from '../context.js';
+import config, { MODELS } from '../config.js';
+import { getProfile, getVisibleProfile, buildContextForQuery } from '../context.js';
 import {
   getOrCreateSession,
   appendTurn,
   withSessionLock,
   formatSessionHistory,
 } from './sessionService.js';
-import { runGuardrails } from './guardrailService.js';
+import { runGuardrails, buildFallback, RETRYABLE_TYPES } from './guardrailService.js';
+import { classifyIntent } from './intent.js';
+import { stripCitations, describeSources } from './sources.js';
 import {
   recruiterSystemPrompt,
   buildRecruiterUserPrompt,
+  buildCorrectionNote,
 } from '../prompts.js';
 import { sandboxUserInput } from '../middleware/sanitize.js';
 import { countTokens } from '../utils/text.js';
 
-// ── Fixed Responses (no LLM call) ─────────────────────────────────────────
+// ── Fixed responses (no LLM call) ─────────────────────────────────────────
 
 const COMPARISON_BLOCK =
   "I present this candidate's profile on its own merits. " +
   "I'm not able to make comparisons with other candidates.";
 
-const FAREWELL_RESPONSE =
-  "Thank you for your interest in this candidate! " +
-  "Feel free to reach out if you'd like to learn more. Best of luck with your search.";
+const firstName = (profile) => (profile.name ?? '').trim().split(/\s+/)[0] || 'the candidate';
+const isHttpUrl = (v) => typeof v === 'string' && /^https?:\/\//i.test(v);
 
-const RESUME_STUB =
-  "To generate a tailored PDF resume, please use the /resume endpoint with your target role.";
-
-// ── Intent Detection Keywords ─────────────────────────────────────────────
-
-const COMPARISON_KEYWORDS = [
-  'compare', 'comparison', 'better than', 'worse than', 'rank',
-  'other candidates', 'other applicants', 'average candidate',
-  'stronger than', 'weaker than', 'rate out of', ' vs ', 'versus', 'benchmark',
-];
-
-const FAREWELL_KEYWORDS = ['thanks', 'thank you', 'goodbye', 'bye', 'cheers', 'ta'];
-
-// ── Intent Classifier ─────────────────────────────────────────────────────
-
-/**
- * Keyword-first intent classification.
- * Returns null for ambiguous cases (handled by LLM fallback in Phase 6+).
- *
- * @param {string} message
- * @returns {'comparison'|'farewell'|'resume_request'|null}
- */
-function classifyIntent(message) {
-  const lower = message.toLowerCase();
-
-  if (COMPARISON_KEYWORDS.some((kw) => lower.includes(kw))) return 'comparison';
-  if (/\b(resume|cv|download\s+pdf)\b/i.test(lower)) return 'resume_request';
-  if (FAREWELL_KEYWORDS.some((kw) => lower.includes(kw))) return 'farewell';
-
-  return null;
+/** A link the UI can render. `path` is relative to the portfolio site; `url` is absolute when known. */
+function siteLink(label, path) {
+  const base = config.PORTFOLIO_URL?.replace(/\/+$/, '');
+  return { label, path, ...(base ? { url: `${base}${path}` } : {}) };
 }
 
-// ── Citation Extractor ────────────────────────────────────────────────────
+/**
+ * @param {string|null} intent
+ * @param {object} profile
+ * @returns {{ reply: string, links: Array<object> }|null}
+ */
+function cannedReply(intent, profile) {
+  const name = firstName(profile);
+  const contact = siteLink('Contact section', '/#contact');
+  const github = isHttpUrl(profile.links?.github)
+    ? [{ label: 'GitHub', url: profile.links.github }]
+    : [];
+
+  switch (intent) {
+    case 'comparison':
+      return { reply: COMPARISON_BLOCK, links: [] };
+
+    case 'greeting':
+      return {
+        reply:
+          `Hi! I'm the assistant for ${name}'s portfolio. I can tell you about their projects, ` +
+          `skills, experience and education. Try "What has ${name} built?" or "What is ${name}'s tech stack?"`,
+        links: [],
+      };
+
+    case 'farewell':
+      return {
+        reply:
+          `Thanks for stopping by! If you have more questions about ${name}'s work, just ask. ` +
+          `You can also get in touch through the contact section of the portfolio.`,
+        links: [contact],
+      };
+
+    case 'resume_request':
+      return {
+        reply: `Here's ${name}'s resume. You can open or download it with the link below.`,
+        links: [siteLink('Download resume', '/resume.pdf')],
+      };
+
+    case 'contact':
+      return {
+        reply:
+          `You can reach ${name} through the contact section of the portfolio` +
+          (github.length ? ', and see their code on GitHub.' : '.'),
+        links: [contact, ...github],
+      };
+
+    default:
+      return null;
+  }
+}
+
+// ── Citation extractor ────────────────────────────────────────────────────
 
 const CITATION_RE = /\[([a-z]+-\d+|achievement|basic_info|skills)\]/g;
 
@@ -83,25 +112,29 @@ function extractCitations(text) {
   return [...new Set([...text.matchAll(CITATION_RE)].map((m) => m[1]))];
 }
 
-// ── Main Chat Handler ─────────────────────────────────────────────────────
+// ── Main chat handler ─────────────────────────────────────────────────────
 
 /**
  * Handles a single chat turn in recruiter-facing mode.
  *
  * @param {object} options
- * @param {string}      options.message        - Recruiter question
- * @param {string|null} options.sessionId      - Existing session ID (or null for new)
+ * @param {string}      options.message
+ * @param {string|null} [options.sessionId]
  * @param {boolean}     [options.resetExisting=false]
- * @param {object}      [options.fieldOverrides={}]  - Privacy overrides (Phase 3)
+ * @param {object}      [options.fieldOverrides={}]   - Privacy overrides (Phase 3)
  * @param {string}      [options.companyContext='']   - Company context from token (Phase 3)
  * @param {string}      [options.ip='unknown']
+ * @param {{ exhausted: boolean, retryAfter: number }} [options.llmBudget] - Daily LLM budget status
  * @returns {Promise<{
  *   reply: string,
  *   sessionId: string,
  *   sourcesUsed: string[],
+ *   sources: Array<{id:string,type:string,title:string,path:string}>,
+ *   links: Array<{label:string,path?:string,url?:string}>,
  *   feedbackPrompt: string,
  *   feedbackId: string,
- *   guardrailViolation: boolean
+ *   guardrailViolation: boolean,
+ *   usedLlm: boolean
  * }>}
  */
 export async function chat({
@@ -110,119 +143,167 @@ export async function chat({
   resetExisting     = false,
   fieldOverrides    = {},
   companyContext    = '',
-  ip                = 'unknown',
+  ip                = 'unknown', // eslint-disable-line no-unused-vars
+  llmBudget         = { exhausted: false, retryAfter: 0 },
 }) {
   const feedbackId = randomUUID();
+  const profile = getProfile();
 
   // ── 1. Session ──────────────────────────────────────────────────────────
   const session = getOrCreateSession(sessionId, resetExisting);
 
   // ── 2. Concurrency lock ─────────────────────────────────────────────────
   return withSessionLock(session, async (lockedSession) => {
+    const sid = lockedSession.sessionId;
 
-    // ── 3. Intent classification ────────────────────────────────────────
-    const intent = classifyIntent(message);
-
-    if (intent === 'comparison') {
-      return _buildResponse(COMPARISON_BLOCK, lockedSession.sessionId, [], feedbackId, false);
+    // ── 3. Intent routing (no LLM) ──────────────────────────────────────
+    const canned = cannedReply(classifyIntent(message), profile);
+    if (canned) {
+      return _buildResponse({ reply: canned.reply, links: canned.links, sessionId: sid, feedbackId });
     }
 
-    if (intent === 'farewell') {
-      return _buildResponse(FAREWELL_RESPONSE, lockedSession.sessionId, [], feedbackId, false);
-    }
-
-    if (intent === 'resume_request') {
-      // Phase 3 stub: direct to /resume endpoint
-      return _buildResponse(RESUME_STUB, lockedSession.sessionId, [], feedbackId, false);
-    }
-
-    // ── 3b. Large-body auto-routing (Phase 3) ──────────────────────────
     // Messages over ~1500 tokens are almost certainly pasted JDs.
-    // Redirecting saves a primary LLM call and gives a better UX response.
     if (countTokens(message) > 1500) {
-      return _buildResponse(
-        "Your message looks like a job description. For a full ATS skills-gap analysis, " +
-        "please use the /job-match endpoint with your job description.",
-        lockedSession.sessionId, [], feedbackId, false,
+      return _buildResponse({
+        reply:
+          'Your message looks like a job description. For a full ATS skills-gap analysis, ' +
+          'please use the /job-match endpoint with your job description.',
+        sessionId: sid, feedbackId,
+      });
+    }
+
+    // ── 4. Daily LLM budget (only now that the LLM is actually needed) ───
+    if (llmBudget.exhausted) {
+      throw Object.assign(
+        new Error(
+          'The assistant has reached its daily limit. Please try again tomorrow, ' +
+          'or use the contact section of the portfolio.',
+        ),
+        { statusCode: 429, code: 'daily_limit', retryAfter: llmBudget.retryAfter },
       );
     }
 
-    const profile = getProfile();
-    const { mostRelevant, fullProfile } = buildContextForQuery(message, fieldOverrides);
-
-    // ── 5. Build conversation history ───────────────────────────────────
+    // ── 5. Context + prompts ────────────────────────────────────────────
+    // Guardrails check against what the model was allowed to see (hidden fields removed).
+    const visibleProfile = getVisibleProfile(fieldOverrides);
+    const { mostRelevant, otherSections } = buildContextForQuery(message, fieldOverrides);
     const history = formatSessionHistory(lockedSession);
 
-    // ── 6. Build prompt ─────────────────────────────────────────────────
-    const systemPrompt = recruiterSystemPrompt(sandboxUserInput(companyContext));
-    const userPrompt   = buildRecruiterUserPrompt(
+    const systemPrompt = recruiterSystemPrompt(sandboxUserInput(companyContext), profile.name ?? '');
+    const buildPrompt = (correction = '') => buildRecruiterUserPrompt(
       mostRelevant,
-      fullProfile,
+      otherSections,
       sandboxUserInput(companyContext),
       sandboxUserInput(message),
       history,
+      correction,
     );
 
-    // ── 7–8. LLM + Guardrail (up to 2 attempts) ─────────────────────────
-    let finalAnswer        = '';
+    // ── 6. LLM + guardrails (up to 2 attempts) ──────────────────────────
+    let answer             = '';
     let guardrailViolation = false;
-    let sourcesUsed        = [];
+    let correction         = '';
+    let lastViolation      = null;
 
     for (let attempt = 1; attempt <= 2; attempt++) {
-      let rawAnswer;
+      let raw;
       try {
-        rawAnswer = await llm.generateStream({
+        raw = await llm.generateStream({
           model:       MODELS.PRIMARY,
-          prompt:      userPrompt,
+          prompt:      buildPrompt(correction),
           systemPrompt,
           temperature: 0.3,
-          maxTokens:   1000,
+          // Upper bound only (answers are 2-4 sentences). Headroom matters: reasoning models can
+          // spend part of this budget before writing, which used to cut answers off or empty them.
+          maxTokens:   2000,
+          timeoutMs:   25_000,
         });
       } catch (err) {
+        if (lastViolation) {
+          // The first answer was unusable and the retry failed: fall back rather than error.
+          answer = buildFallback(lastViolation, '', visibleProfile);
+          guardrailViolation = true;
+          break;
+        }
         throw Object.assign(
           new Error('LLM generation failed. Please try again.'),
           { statusCode: 500, cause: err },
         );
       }
 
-      const guardResult = await runGuardrails(rawAnswer, profile);
+      // An empty completion is a failure, not an answer (it used to sail through as "no citation").
+      if (!raw || !raw.trim()) {
+        if (attempt === 1) continue;
+        if (lastViolation) {
+          answer = buildFallback(lastViolation, '', visibleProfile);
+          guardrailViolation = true;
+          break;
+        }
+        throw Object.assign(
+          new Error('LLM generation failed. Please try again.'),
+          { statusCode: 500 },
+        );
+      }
 
-      if (guardResult.passed) {
-        finalAnswer = rawAnswer;
-        sourcesUsed = extractCitations(rawAnswer);
+      const guard = await runGuardrails(raw, visibleProfile);
+
+      if (guard.passed) {
+        answer = raw;
         break;
       }
 
-      // First failure: use fallback as the response, retry just once
-      if (attempt === 1) {
-        finalAnswer = guardResult.fallback ?? rawAnswer;
-        // Continue loop for retry
-      } else {
-        // Second failure: suppress and flag
-        finalAnswer = guardResult.fallback ??
-          "I can only share information from this candidate's verified profile. Could you rephrase your question?";
-        guardrailViolation = true;
+      const violation = guard.violations[0];
+
+      // Deterministic fixes (expert -> experienced, strip unknown citation ids): no second LLM call.
+      if (!RETRYABLE_TYPES.has(violation.type)) {
+        answer = guard.fallback ?? raw;
+        break;
       }
+
+      lastViolation = violation;
+      if (attempt === 1) {
+        correction = buildCorrectionNote(violation); // tell the model WHAT to remove
+        continue;
+      }
+
+      answer = buildFallback(violation, raw, visibleProfile);
+      guardrailViolation = true;
     }
 
-    // ── 9. Update session ───────────────────────────────────────────────
-    await appendTurn(lockedSession.sessionId, 'user',      message);
-    await appendTurn(lockedSession.sessionId, 'assistant', finalAnswer);
+    // ── 7. Update session (raw text keeps its tags so follow-ups keep citing) ──
+    await appendTurn(sid, 'user',      message);
+    await appendTurn(sid, 'assistant', answer);
 
-    // ── 10. Return ──────────────────────────────────────────────────────
-    return _buildResponse(finalAnswer, lockedSession.sessionId, sourcesUsed, feedbackId, guardrailViolation);
+    // ── 8. Return: clean text for people, structure for the UI ──────────
+    const sourcesUsed = extractCitations(answer);
+    return _buildResponse({
+      reply:       stripCitations(answer),
+      sessionId:   sid,
+      sourcesUsed,
+      sources:     describeSources(sourcesUsed, profile),
+      feedbackId,
+      guardrailViolation,
+      usedLlm:     true,
+    });
   });
 }
 
 // ── Helper ────────────────────────────────────────────────────────────────
 
-function _buildResponse(reply, sessionId, sourcesUsed, feedbackId, guardrailViolation) {
+function _buildResponse({
+  reply, sessionId, feedbackId,
+  sourcesUsed = [], sources = [], links = [],
+  guardrailViolation = false, usedLlm = false,
+}) {
   return {
     reply,
     sessionId,
     sourcesUsed,
-    feedbackPrompt:     'Was this helpful?',
+    sources,
+    links,
+    feedbackPrompt: 'Was this helpful?',
     feedbackId,
     guardrailViolation,
+    usedLlm, // internal: the route strips this before sending
   };
 }

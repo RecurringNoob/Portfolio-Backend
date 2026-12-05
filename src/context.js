@@ -140,13 +140,30 @@ export function buildContextForQuery(query, fieldOverrides = {}) {
   // Apply field overrides before building XML (controls PII visibility)
   const { sections } = buildProfileXml(_profile, fieldOverrides);
 
-  const { mostRelevant, fullProfile, scores } = reorderSections(
+  const { mostRelevant, otherSections, fullProfile, scores } = reorderSections(
     sections,
     query,
     config.RELEVANCE_THRESHOLD,
   );
 
-  return { mostRelevant, fullProfile, scores, profileVersion: _profileVersion };
+  return { mostRelevant, otherSections, fullProfile, scores, profileVersion: _profileVersion };
+}
+
+/**
+ * The profile as the model is allowed to see it for this request: hidden fields (GPA unless
+ * includeGpa) are removed. Guardrails must check answers against THIS, not the raw file,
+ * otherwise a number the model was never shown (e.g. the GPA) could be accepted as "in the
+ * profile" and leak a field the owner chose to hide.
+ *
+ * @param {object} [fieldOverrides={}]
+ * @returns {object}
+ */
+export function getVisibleProfile(fieldOverrides = {}) {
+  if (!_profile) throw new Error('[context] Profile not loaded.');
+  const prefs = { ..._profile.defaultSharePreferences, ...fieldOverrides };
+  const visible = structuredClone(_profile);
+  if (!prefs.includeGpa && visible.education) delete visible.education.gpa;
+  return visible;
 }
 
 /**

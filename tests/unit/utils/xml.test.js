@@ -161,3 +161,53 @@ describe('buildProfileXml()', () => {
     expect(sections.experience).toContain('TechCorp');
   });
 });
+
+
+describe('buildProfileXml() — data hygiene', () => {
+  const base = {
+    name: 'Alex Johnson', headline: 'Dev',
+    education: { degree: 'BSc', institution: 'Uni', duration: '2020-2024' },
+    links: { github: 'https://github.com/alex', linkedin: '#', portfolio: '' },
+    skills: ['Node.js'],
+    projects: [{
+      id: 'proj-001', title: 'CampusChat', period: '2024', role: 'Dev', tech: ['Node.js'],
+      description: 'd', aliases: ['Campus Chat'], metrics: ['Latency: <200ms', 'Build: 4 months'],
+      repoUrl: '#', liveUrl: 'https://demo.example.com',
+    }],
+    experience: [], achievements: [],
+    preferences: { targetRoles: ['Backend'], targetIndustries: [], openToRelocation: null },
+    defaultSharePreferences: {},
+  };
+
+  it('omits placeholder links ("#", empty) but keeps real ones', () => {
+    const { fullXml } = buildProfileXml(base);
+    expect(fullXml).toContain('<github>https://github.com/alex</github>');
+    expect(fullXml).not.toContain('<linkedin>');
+    expect(fullXml).not.toContain('<portfolio>');
+  });
+
+  it('does not coerce an unknown relocation preference to false', () => {
+    const { sections } = buildProfileXml(base);
+    expect(sections.preferences).toContain('<targetRoles>Backend</targetRoles>');
+    expect(sections.preferences).not.toContain('openToRelocation');
+    expect(sections.preferences).not.toContain('targetIndustries'); // empty -> omitted
+  });
+
+  it('still reports an explicit relocation preference', () => {
+    const { sections } = buildProfileXml({ ...base, preferences: { openToRelocation: true } });
+    expect(sections.preferences).toContain('<openToRelocation>true</openToRelocation>');
+  });
+
+  it('exposes aliases, metrics and live URL; drops a "#" repoUrl', () => {
+    const { sections } = buildProfileXml(base);
+    expect(sections.projects).toContain('<aliases>Campus Chat</aliases>');
+    expect(sections.projects).toContain('<metrics>Latency: &lt;200ms; Build: 4 months</metrics>');
+    expect(sections.projects).toContain('<liveUrl>https://demo.example.com</liveUrl>');
+    expect(sections.projects).not.toContain('<repoUrl>');
+  });
+
+  it('omits the preferences section entirely when nothing is set', () => {
+    const { sections } = buildProfileXml({ ...base, preferences: { openToRelocation: null } });
+    expect(sections.preferences).toBeUndefined();
+  });
+});

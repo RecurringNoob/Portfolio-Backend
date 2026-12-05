@@ -22,7 +22,7 @@ export default async function feedbackRoute(fastify) {
   }, async (request, reply) => {
     const { feedbackId, sessionId, signal } = request.body;
 
-    const result = recordFeedback({ feedbackId, sessionId, signal });
+    const result = await recordFeedback({ feedbackId, sessionId, signal });
 
     return reply.code(200).send(result);
   });

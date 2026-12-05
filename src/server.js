@@ -12,6 +12,7 @@ import Fastify from 'fastify';
 import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
 import config from './config.js';
 import { sanitizeMiddleware } from './middleware/sanitize.js';
+import { parseTrustProxy } from './utils/proxy.js';
 import chatRoute      from './routes/public/chat.js';
 import configRoute    from './routes/public/config.js';
 import manifestRoute  from './routes/public/manifest.js';
@@ -37,7 +38,7 @@ const server = Fastify({
   genReqId: () => `req-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
   requestIdLogLabel: 'reqId',
   requestIdHeader: 'x-request-id',
-  trustProxy: config.NODE_ENV === 'production',
+  trustProxy: parseTrustProxy(config.TRUST_PROXY, config.NODE_ENV === 'production'),
 });
 
 // ── Zod Schema Validation Provider ────────────────────────────────────────
@@ -46,8 +47,21 @@ server.setValidatorCompiler(validatorCompiler);
 server.setSerializerCompiler(serializerCompiler);
 
 // ── CORS ──────────────────────────────────────────────────────────────────
+const allowedOrigins = (config.CORS_ORIGINS ?? '')
+  .split(',').map((o) => o.trim().replace(/\/+$/, '')).filter(Boolean);
+
 server.addHook('onRequest', async (request, reply) => {
-  reply.header('Access-Control-Allow-Origin', '*');
+  if (allowedOrigins.length === 0) {
+    reply.header('Access-Control-Allow-Origin', '*');
+  } else {
+    // Restrict browser access to the portfolio's own origin(s). (This does not stop
+    // non-browser clients; the chat limiter does that.)
+    reply.header('Vary', 'Origin');
+    const origin = request.headers.origin;
+    if (origin && allowedOrigins.includes(origin)) {
+      reply.header('Access-Control-Allow-Origin', origin);
+    }
+  }
   reply.header('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
   reply.header('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Consent-Token');
 

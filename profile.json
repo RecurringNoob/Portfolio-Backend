@@ -46,12 +46,18 @@
       ],
       "impact": "Production-grade real-time communication platform with synchronized media playback.",
       "role": "Full Stack Engineer",
-      "repoUrl": "#",
+      "repoUrl": "https://github.com/RecurringNoob/CampusChat-Frontend",
       "period": "2024",
       "starBullets": [
         "Built peer-to-peer WebRTC video engine with track replacement, screen sharing, and multi-participant support using a single-instance socket architecture for clean offer/answer/ICE signaling.",
         "Implemented host-controlled synchronized watch party playback with drift correction, achieving deterministic lifecycle management across all connected peers."
-      ]
+      ],
+      "slug": "webrtc-platform",
+      "aliases": [
+        "Campus Chat"
+      ],
+      "liveUrl": "https://tubular-puffpuff-44ddcb.netlify.app/",
+      "siteTitle": "Campus Chat"
     },
     {
       "id": "proj-002",
@@ -71,7 +77,13 @@
       "starBullets": [
         "Architected normalized PostgreSQL schemas with Row Level Security policies, debugging recursive RLS issues and improving access-control reliability to 100%.",
         "Built a WhatsApp checkout integration with full order persistence before Click-to-Chat redirect, enabling a zero-friction purchase flow without a payment gateway."
-      ]
+      ],
+      "slug": "ecommerce-supabase",
+      "aliases": [
+        "The Discount Store"
+      ],
+      "liveUrl": "https://e-commerce-five-rust-53.vercel.app/",
+      "siteTitle": "The Discount Store"
     },
     {
       "id": "proj-003",
@@ -90,7 +102,9 @@
       "starBullets": [
         "Engineered a dual-layer rendering system (static PDF + dynamic annotation canvas) achieving 60fps performance with coordinate normalization preserving vector sharpness at all zoom levels.",
         "Built a compositing export pipeline that merges the PDF base layer and annotation canvas into a single downloadable file entirely client-side, eliminating any backend dependency."
-      ]
+      ],
+      "slug": "pdf-editor",
+      "siteTitle": "React PDF Editor Pro"
     },
     {
       "id": "proj-004",
@@ -112,7 +126,9 @@
       "starBullets": [
         "Engineered a multi-modal NLP feature pipeline combining TF-IDF, VADER sentiment scores, spaCy semantic vectors, and BERT embeddings, benchmarking 5+ models to reach 97.6% accuracy with SVM.",
         "Built an RSS news scraper aggregating data from 15+ sources using feedparser and BeautifulSoup with retry mechanisms, forming the entire training dataset from scratch."
-      ]
+      ],
+      "slug": "fake-news-detection",
+      "siteTitle": "Fake News Detection System"
     },
     {
       "id": "proj-005",
@@ -127,12 +143,14 @@
       ],
       "impact": "Production billing system with precise financial calculations and dynamic PDF invoice generation.",
       "role": "Software Engineer",
-      "repoUrl": "#",
+      "repoUrl": "https://github.com/RecurringNoob/TravelAgencyBill",
       "period": "2024",
       "starBullets": [
         "Built a custom flat-design UI framework from scratch using Graphics2D with rounded borders, drop shadows, and anti-aliasing, eliminating dependency on third-party component libraries.",
         "Implemented BigDecimal-based financial calculation engine and a dynamic PDF coordinate mapping system for variable-length itinerary invoices with precise element positioning."
-      ]
+      ],
+      "slug": "travel-billing",
+      "siteTitle": "Travel Agency Billing System"
     },
     {
       "id": "proj-006",
@@ -148,12 +166,14 @@
       ],
       "impact": "Quantified precision-recall trade-offs across 3 architectures to guide model selection for aerial detection tasks.",
       "role": "Computer Vision Engineer",
-      "repoUrl": "#",
+      "repoUrl": "https://github.com/RecurringNoob/obj-detection-comparision",
       "period": "2024",
       "starBullets": [
         "Benchmarked Faster R-CNN vs YOLOv5 vs YOLOv8 on the same aerial traffic dataset, conducting confidence threshold sweeps from 0.1–0.9 with per-class frequency line plots to expose architecture-specific detection biases.",
         "Analyzed the impact of Non-Maximum Suppression and IoU thresholds on overlapping bounding box retention, producing actionable trade-off findings across all three architectures."
-      ]
+      ],
+      "slug": "object-detection",
+      "siteTitle": "Object Detection Threshold Analysis"
     },
     {
       "id": "proj-007",
@@ -168,12 +188,15 @@
       ],
       "impact": "Containerized ML pipeline ready for production deployment on industrial IoT sensor streams.",
       "role": "ML Engineer",
-      "repoUrl": "#",
+      "repoUrl": "https://github.com/RecurringNoob/machine-predictive-maintenance",
       "period": "2023",
       "starBullets": [
         "Designed an end-to-end ML pipeline with ordinal encoding, feature standardization, and grid-search hyperparameter tuning for a Random Forest classifier on multi-class machine failure data.",
         "Containerized the full preprocessing and inference workflow with Docker, enabling reproducible production deployment independent of environment configuration."
-      ]
+      ],
+      "slug": "predictive-maintenance",
+      "liveUrl": "https://predictive-maintainence-for-industr-five.vercel.app/",
+      "siteTitle": "Predictive Maintenance System"
     },
     {
       "id": "proj-008",
@@ -188,7 +211,9 @@
       "role": "Full Stack Developer",
       "repoUrl": "#",
       "period": "2023",
-      "starBullets": []
+      "starBullets": [],
+      "slug": "blog-platform",
+      "siteTitle": "Blog Platform with Appwrite"
     },
     {
       "id": "proj-009",
@@ -204,7 +229,146 @@
       "role": "Full Stack Developer",
       "repoUrl": "#",
       "period": "2023",
-      "starBullets": []
+      "starBullets": [],
+      "slug": "college-mgmt",
+      "siteTitle": "College Management System"
+    },
+    {
+      "id": "proj-010",
+      "title": "AI Productivity Agent",
+      "slug": "ai-productivity-agent",
+      "description": "An advanced agentic backend system that manages calendar scheduling and email triage through natural language instructions. Built with FastAPI, LangGraph, and Google Gemini, it routes requests to specialised sub-agents — a Contest Agent that fetches and deduplicates upcoming coding contests, and an Email Agent that classifies and batch-processes inbox messages. High-stakes actions are staged as Human-in-the-Loop pending actions requiring explicit confirmation before execution. Safe calendar concurrency is enforced with asyncio.Lock to prevent double-booking.",
+      "tech": [
+        "Python",
+        "FastAPI",
+        "LangChain",
+        "LangGraph",
+        "SQLModel",
+        "SQLite",
+        "Google Gemini",
+        "asyncio",
+        "structlog",
+        "Alembic",
+        "pytest"
+      ],
+      "impact": "Automated contest scheduling with Levenshtein deduplication, parallel email classification with Gemini, asyncio.Lock preventing double-booking, and 150+ tests covering the full HITL lifecycle.",
+      "role": "AI/ML Engineer",
+      "repoUrl": "https://github.com/RecurringNoob/AI-productivity-agent",
+      "period": "2025",
+      "starBullets": [
+        "A Supervisor agent parses incoming natural language instructions and routes them to specialised sub-agents — Contest Agent for coding contest scheduling and Email Agent for inbox triage — each implemented as a LangGraph state machine.",
+        "High-stakes actions (scheduling long events, bulk email deletion) are staged as PendingAction records in SQLite; the agent never executes them until the user explicitly confirms or cancels via /agent/confirm/{id}.",
+        "Fetches upcoming contests from Codeforces and LeetCode APIs, applies Levenshtein distance deduplication to eliminate near-duplicate entries, then schedules them to the calendar with configurable travel buffers.",
+        "Classifies inbox messages as Spam, Meeting Request, or General using Gemini, then processes each category in parallel — auto-archiving spam, extracting meeting times for calendar proposals, and summarising general threads."
+      ],
+      "metrics": [
+        "Tests: 150+",
+        "Sub-Agents: 3",
+        "Coverage: Full HITL",
+        "Concurrency: asyncio.Lock"
+      ],
+      "siteTitle": "AI Productivity Agent"
+    },
+    {
+      "id": "proj-011",
+      "title": "FluxLink — Semantic PCB Diff & RAG Chat",
+      "slug": "fluxlink",
+      "description": "Developer tooling for hardware engineers: a semantic diff engine for KiCad .kicad_pcb files (FluxDiff) paired with a RAG-powered chat layer (FluxLink Chat). Review board changes in an interactive viewer with findings markers, then query the entire git history in natural language — every answer cited to a specific commit ID and file.",
+      "tech": [
+        "Python",
+        "FastAPI",
+        "Flask",
+        "React",
+        "Vite",
+        "OpenAI",
+        "FAISS",
+        "OpenCV",
+        "CairoSVG",
+        "KiCad CLI"
+      ],
+      "impact": "Engineers get a single CLI command to produce a full semantic diff report, interactive SVG board viewer with severity-filtered findings, and a conversational interface over their entire revision history.",
+      "role": "Full Stack / AI Engineer",
+      "repoUrl": "https://github.com/RecurringNoob/FluxLink",
+      "period": "2025",
+      "starBullets": [
+        "S-expression tokeniser and AST builder converts raw .kicad_pcb files to typed domain objects (Pad, Component, Net, Trace, Via) enabling structural comparison rather than text diff. Git loader walks commits and runs FluxDiff on consecutive board snapshots.",
+        "ERC (power shorts, missing bypass caps), Power Tree (rail contention, sourceless rails), Differential Pairs (length/via asymmetry), Grounding (island detection), Impedance (microstrip/stripline), BOM/supply chain — each producing typed Finding objects.",
+        "OpenAI text-embedding-3-small encodes diff summaries; FAISS flat index stores embeddings with commit ID and document type metadata. SHA-256 content hashing makes ingestion idempotent — re-running produces an identical index.",
+        "FastAPI /chat endpoint answers natural-language queries with commit-cited sources via OpenAI completions. ChatMemory keeps the last 5 turns in context; responses always include commit ID and file citations."
+      ],
+      "metrics": [
+        "Analysis Modules: 8",
+        "Chat: RAG + FAISS",
+        "View Modes: 3",
+        "Deploy: pip install"
+      ],
+      "siteTitle": "FluxLink — Semantic PCB Diff & RAG Chat"
+    },
+    {
+      "id": "proj-012",
+      "title": "NextFlow — Visual AI Workflow Builder",
+      "slug": "nextflow",
+      "description": "Dark-themed, Krea.ai-inspired node-based canvas for building and running AI pipelines without code. Users drag LLM, media-processing, and output nodes onto a React Flow canvas, wire them with type-validated edges, and execute the DAG asynchronously via Trigger.dev workers — with real-time status polling, run history, and a full workflow dashboard.",
+      "tech": [
+        "Next.js 16",
+        "TypeScript",
+        "React Flow",
+        "Zustand",
+        "Clerk",
+        "Neon PostgreSQL",
+        "Prisma",
+        "Trigger.dev v4",
+        "Google Gemini",
+        "Transloadit",
+        "FFmpeg"
+      ],
+      "impact": "Complete AI workflow builder with undo/redo, auto-save, run history, type-safe handle connections, and a full CRUD dashboard — deployed on Vercel with Clerk auth, Neon PostgreSQL, and Trigger.dev cloud workers.",
+      "role": "Full Stack Engineer",
+      "repoUrl": "https://github.com/RecurringNoob/NextFlow",
+      "period": "2025",
+      "starBullets": [
+        "Drag-and-drop nodes with typed handles (text, image, video, number), type-safe connection validation, undo/redo history stack (⌘Z/⌘⇧Z), debounced auto-save, and five tool modes: pointer, grab, scissors, magic select, copy.",
+        "Topological sort with cycle detection determines node execution order; Trigger.dev orchestrator runs nodes in the background with real-time status polling and per-node output streaming to the sidebar.",
+        "Configurable system prompt and user message; supports multimodal image inputs via Transloadit CDN URLs; model selection across Gemini 2.5 Flash, Pro, and Flash-Lite variants.",
+        "Upload Image/Video via Transloadit CDN; Crop Image with FFmpeg (percentage-based); Extract Frame from video at timestamp or percentage — all producing typed outputs for downstream LLM nodes."
+      ],
+      "liveUrl": "https://nextflow-peach-alpha.vercel.app/",
+      "metrics": [
+        "Node Types: 7",
+        "LLM Models: 3 Gemini",
+        "Execution: Trigger.dev",
+        "Deploy: Vercel"
+      ],
+      "siteTitle": "NextFlow — Visual AI Workflow Builder"
+    },
+    {
+      "id": "proj-013",
+      "title": "dipkit — Digital Image Processing Toolkit",
+      "slug": "dipkit",
+      "description": "A modular, production-grade Python package for Digital Image Processing built with strict OOP principles. Provides a composable pipeline API covering noise injection, adaptive median filtering, Canny edge detection, and Otsu thresholding — each stage implemented as an independently testable, swappable component. Supports both single-image and batch processing modes with Matplotlib-based visualisation and output saving.",
+      "tech": [
+        "Python",
+        "OpenCV",
+        "NumPy",
+        "Matplotlib",
+        "scikit-image"
+      ],
+      "role": "ML Engineer",
+      "repoUrl": "https://github.com/RecurringNoob/dipkit",
+      "period": "2024",
+      "starBullets": [
+        "DIPPipeline accepts any compatible filter, edge detector, and thresholder via constructor injection — swapping components requires zero changes to pipeline orchestration code.",
+        "AdaptiveMedianFilter dynamically grows the filter window up to a configurable max size to remove salt-and-pepper noise while preserving fine detail — outperforming fixed-kernel median filters on images with varying noise density.",
+        "CannyEdgeDetector wraps cv2.Canny with configurable low/high thresholds and optional Gaussian pre-smoothing, exposing a clean apply() interface consistent with all other pipeline stages.",
+        "OtsuThresholder computes the optimal global binarisation threshold and exposes it via PipelineResult for downstream analysis — useful for quantifying image bimodality across a batch."
+      ],
+      "metrics": [
+        "Design: SOLID OOP",
+        "Modes: Single + Batch",
+        "Filters: Adaptive Median",
+        "Export: Matplotlib"
+      ],
+      "siteTitle": "dipkit — Digital Image Processing Toolkit"
     }
   ],
   "experience": [
@@ -235,7 +399,7 @@
     "Deployed and maintained the ACM Club's official website"
   ],
   "links": {
-    "github": "#",
+    "github": "https://github.com/RecurringNoob",
     "linkedin": "#",
     "portfolio": "#"
   },

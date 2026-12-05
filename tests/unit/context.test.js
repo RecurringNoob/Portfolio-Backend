@@ -15,6 +15,7 @@ import {
   getProfile,
   getProfileVersion,
   buildContextForQuery,
+  getVisibleProfile,
   getFullProfileXml,
 } from '../../src/context.js';
 
@@ -107,13 +108,24 @@ describe('buildContextForQuery()', () => {
     expect(typeof scores.projects).toBe('number');
   });
 
-  it('applies fieldOverrides — hides GPA when includeGpa: false', () => {
-    // The default profile has includeGpa: true
-    const defaultCtx = buildContextForQuery('education', {});
-    const hiddenCtx = buildContextForQuery('education', { includeGpa: false });
+  it('applies fieldOverrides — GPA is shown only with includeGpa: true', () => {
+    // Explicit on both sides, so this does not depend on the profile's own default preference.
+    const shown  = buildContextForQuery('education', { includeGpa: true });
+    const hidden = buildContextForQuery('education', { includeGpa: false });
 
-    expect(defaultCtx.fullProfile).toContain('gpa');
-    expect(hiddenCtx.fullProfile).not.toContain('gpa');
+    expect(shown.fullProfile).toContain('<gpa>');
+    expect(hidden.fullProfile).not.toContain('<gpa>');
+  });
+
+  it('returns otherSections: every section exactly once across mostRelevant + otherSections', () => {
+    const { mostRelevant, otherSections, fullProfile } = buildContextForQuery('projects', {});
+    const sectionTags = ['<basic_info>', '<skills>', '<projects>', '<experience>', '<achievements>'];
+    for (const tag of sectionTags) {
+      const inRelevant = mostRelevant.includes(tag);
+      const inOther    = otherSections.includes(tag);
+      expect(inRelevant !== inOther).toBe(true); // in exactly one of the two
+      expect(fullProfile).toContain(tag);
+    }
   });
 });
 
@@ -130,5 +142,48 @@ describe('getFullProfileXml()', () => {
   it('wraps output in <candidate_profile>', () => {
     const xml = getFullProfileXml();
     expect(xml).toMatch(/^<candidate_profile>/);
+  });
+});
+
+
+// ── getVisibleProfile() ───────────────────────────────────────────────────
+describe('getVisibleProfile()', () => {
+  it('hides the GPA unless includeGpa is set (guardrails must not accept a hidden number)', () => {
+    expect(getVisibleProfile({ includeGpa: false }).education.gpa).toBeUndefined();
+    expect(getVisibleProfile({ includeGpa: true }).education.gpa).toBeDefined();
+  });
+
+  it('does not mutate the loaded profile', () => {
+    const before = JSON.stringify(getProfile());
+    getVisibleProfile({ includeGpa: false });
+    expect(JSON.stringify(getProfile())).toBe(before);
+  });
+});
+
+// ── Data integrity of the real profile.json ───────────────────────────────
+describe('profile.json data integrity', () => {
+  const profile = () => getProfile();
+
+  it('every project has a unique id and slug (slugs drive /project/<slug> source links)', () => {
+    const ids   = profile().projects.map((p) => p.id);
+    const slugs = profile().projects.map((p) => p.slug);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(slugs.every(Boolean)).toBe(true);
+    expect(new Set(slugs).size).toBe(slugs.length);
+  });
+
+  it('every slugged project records the site title used for source-link labels', () => {
+    for (const p of profile().projects.filter((x) => x.slug)) expect(typeof p.siteTitle).toBe('string');
+  });
+
+  it('never contains the word "expert" (presentation fields like difficulty must not be imported;', () => {
+    // ...otherwise the "never say expert" guardrail switches itself off)
+    expect(JSON.stringify(profile())).not.toMatch(/\bexpert\b/i);
+  });
+
+  it('repo URLs are real URLs or empty, and no two projects share one', () => {
+    const repos = profile().projects.map((p) => p.repoUrl).filter((u) => u && u !== '#');
+    expect(repos.every((u) => /^https?:\/\//.test(u))).toBe(true);
+    expect(new Set(repos).size).toBe(repos.length);
   });
 });

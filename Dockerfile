@@ -29,6 +29,6 @@ EXPOSE 3000
 
 # Health check (Render uses this)
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
-    CMD curl -f http://localhost:3000/config || exit 1
+    CMD curl -f http://localhost:3000/health || exit 1
 
 CMD ["node", "src/server.js"]

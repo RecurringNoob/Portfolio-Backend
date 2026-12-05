@@ -22,6 +22,8 @@ const {
   checkNumericClaims,
   checkCitations,
   runGuardrails,
+  buildFallback,
+  RETRYABLE_TYPES,
 } = await import('../../../src/services/guardrailService.js');
 
 const { llm } = await import('../../../src/llm-client.js');
@@ -167,12 +169,18 @@ describe('runGuardrails()', () => {
     expect(result.fallback).toBeNull();
   });
 
-  it('returns passed:false and fallback for uncited answer', async () => {
+  it('treats a missing citation as SOFT: answer passes, violation is reported', async () => {
     const answer = 'The candidate knows Node.js.';
     const result = await runGuardrails(answer, profile);
+    expect(result.passed).toBe(true);
+    expect(result.fallback).toBeNull();
+    expect(result.softViolations).toEqual([expect.objectContaining({ type: 'no_citation' })]);
+  });
+
+  it('still hard-fails an invalid citation id', async () => {
+    const result = await runGuardrails('Alex built CampusChat [proj-999].', profile);
     expect(result.passed).toBe(false);
-    expect(result.fallback).toBeDefined();
-    expect(typeof result.fallback).toBe('string');
+    expect(result.violations[0].type).toBe('invalid_citation');
   });
 
   it('includes layer1, layer2, layer3 in result', async () => {
@@ -195,5 +203,104 @@ describe('runGuardrails()', () => {
   it('never throws — returns safe result even on LLM error', async () => {
     llm.generate.mockRejectedValue(new Error('Gemini outage'));
     await expect(runGuardrails('Python experience [skills].', profile)).resolves.toBeDefined();
+  });
+});
+
+
+// ─────────────────────────────────────────────────────────────────────────
+// Layer 2 rewrite: deterministic first, full profile, parallel, robust verdicts
+// ─────────────────────────────────────────────────────────────────────────
+describe('checkNumericClaims — deterministic first', () => {
+  const bigProfile = {
+    name: 'Alex Johnson',
+    education: { gpa: 8.27 },
+    projects: [{ id: 'proj-001', title: 'A', description: 'x'.repeat(4000) }],
+    experience: [{ id: 'exp-001', company: 'Acme', title: 'Intern', duration: '6 Months' }],
+    achievements: ['Mentored 50+ juniors', 'Led a 20-person team'],
+  };
+  const text = JSON.stringify(bigProfile); // > 4000 chars: the old verifier saw only the first 3000
+
+  beforeEach(() => { llm.generate.mockReset(); llm.generate.mockResolvedValue('Yes'); });
+
+  it('makes NO LLM call for numbers that appear in the profile (even past char 3000)', async () => {
+    const r = await checkNumericClaims('Mentored 50+ juniors, led a 20-person team and interned for 6 months [exp-001].', text);
+    expect(r.violation).toBe(false);
+    expect(llm.generate).not.toHaveBeenCalled();
+  });
+
+  it('accepts derived counts and rounded figures', async () => {
+    const r = await checkNumericClaims('Scored 8.3 CGPA and has 1 project [proj-001].', text);
+    expect(r.violation).toBe(false);
+    expect(llm.generate).not.toHaveBeenCalled();
+  });
+
+  it('ignores numbered-list markers', async () => {
+    const r = await checkNumericClaims('Projects:\n1. Alpha [proj-001]\n2. Beta [proj-001]\n', text);
+    expect(llm.generate).not.toHaveBeenCalled();
+    expect(r.violation).toBe(false);
+  });
+
+  it('does not treat "decreased"/"market" as month names (old substring bug)', async () => {
+    llm.generate.mockResolvedValue('No');
+    const r = await checkNumericClaims('Decreased load time by 73 ms in a crowded market [proj-001].', text);
+    expect(llm.generate).toHaveBeenCalled();
+    expect(r.violation).toBe(true);
+    expect(r.value).toBe('73');
+  });
+
+  it('verifies unresolved numbers in PARALLEL with the FULL profile text', async () => {
+    const started = [];
+    llm.generate.mockImplementation(async ({ prompt }) => {
+      started.push(prompt.length);
+      await new Promise((r) => setTimeout(r, 40));
+      return 'Yes';
+    });
+    const t0 = Date.now();
+    const r = await checkNumericClaims('Saved 11 hours, 22 dollars and 33 clicks [proj-001].', text);
+    expect(r.violation).toBe(false);
+    expect(started).toHaveLength(3);
+    expect(Date.now() - t0).toBeLessThan(100); // sequential would be >= 120ms
+    expect(Math.min(...started)).toBeGreaterThan(4000); // not truncated to 3000 chars
+  });
+
+  it('accepts "Yes." and "yes" (punctuation/case) from the verifier', async () => {
+    llm.generate.mockResolvedValue('Yes.');
+    expect((await checkNumericClaims('Cut costs by 77 percent [proj-001].', text)).violation).toBe(false);
+    llm.generate.mockResolvedValue('yes');
+    expect((await checkNumericClaims('Cut costs by 77 percent [proj-001].', text)).violation).toBe(false);
+  });
+});
+
+describe('fallbacks never echo the rejected answer', () => {
+  const p = { name: 'Alex Johnson' };
+  it.each([
+    [{ type: 'skill', value: 'kubernetes' }, 'He has deep Kubernetes experience [exp-001]. More text.'],
+    [{ type: 'numeric', value: '99' }, 'He improved performance by 99% [proj-001]. More text.'],
+    [{ type: 'company', value: 'Globex' }, 'He worked at Globex [exp-001].'],
+  ])('%j', (violation, original) => {
+    const out = buildFallback(violation, original, p);
+    expect(out).not.toMatch(/deep Kubernetes experience|99%|worked at Globex/);
+    expect(out).toContain('Alex');
+    expect(out).not.toMatch(/strong technical skills/); // the old promotional filler
+  });
+});
+
+describe('runGuardrails retry policy', () => {
+  it('only content violations are retryable; citation/word fixes are deterministic', () => {
+    expect([...RETRYABLE_TYPES].sort()).toEqual(['company', 'numeric', 'skill', 'title']);
+  });
+});
+
+
+describe('buildFallback — invalid citations are really stripped', () => {
+  it('replaces unknown ids reported by runGuardrails (stored under `value`)', async () => {
+    const result = await runGuardrails('Alex built CampusChat [proj-999] with Node.js [proj-001].', profile);
+    expect(result.violations[0]).toMatchObject({ type: 'invalid_citation', value: ['proj-999'] });
+    expect(result.fallback).toBe('Alex built CampusChat [profile] with Node.js [proj-001].');
+  });
+
+  it('also accepts the older `values` shape', () => {
+    const out = buildFallback({ type: 'invalid_citation', values: ['proj-999'] }, 'x [proj-999] y', profile);
+    expect(out).toBe('x [profile] y');
   });
 });

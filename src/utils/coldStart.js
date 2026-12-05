@@ -5,7 +5,9 @@
  * Extracted from server.js into its own module so routes can import it
  * without creating a circular dependency (server.js → routes → server.js).
  *
- * Set COLD_START_WINDOW_SECONDS=0 in jest.setup.js to disable in tests.
+ * Disabled by default (COLD_START_WINDOW_SECONDS=0): the server only starts listening after
+ * initDb() and initContext() have finished, so it is already fully ready when it can answer.
+ * Render's free-tier wake-up delay happens before Node starts and is unrelated to this window.
  * See Section 13.1 of the design document.
  */
 
@@ -19,7 +21,7 @@ const startedAt = Date.now();
  * @returns {boolean}
  */
 export function isColdStartPeriod() {
-  const windowSeconds = parseInt(process.env.COLD_START_WINDOW_SECONDS ?? '30', 10);
+  const windowSeconds = parseInt(process.env.COLD_START_WINDOW_SECONDS ?? '0', 10);
   if (windowSeconds === 0) return false;
 
   const elapsedSeconds = (Date.now() - startedAt) / 1000;

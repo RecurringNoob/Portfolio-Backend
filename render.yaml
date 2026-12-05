@@ -5,7 +5,7 @@ services:
     region: oregon   # closest to Pinecone us-east-1 — change to ohio if needed
     plan: free       # upgrade to starter ($7/mo) to eliminate cold starts
     dockerfilePath: ./Dockerfile
-    healthCheckPath: /config
+    healthCheckPath: /health
 
     # No disk mount needed — database is Turso cloud (libsql://)
     # Removing the disk block also removes the paid-plan requirement.
@@ -18,7 +18,13 @@ services:
       - key: RETRIEVAL_MODE
         value: full_context
       - key: COLD_START_WINDOW_SECONDS
-        value: 30
+        value: 0
+      # Public URL of the portfolio site (resume / contact / source links in chat replies)
+      - key: PORTFOLIO_URL
+        sync: false
+      # Browser origins allowed to call the API, e.g. https://your-portfolio.vercel.app
+      - key: CORS_ORIGINS
+        sync: false
       # Secrets — set these in Render dashboard, not here
       - key: ADMIN_API_KEY
         sync: false

@@ -36,6 +36,9 @@ export function wrapTag(tag, content, attrs = {}) {
   return `<${tag}${attrStr}>${content}</${tag}>`;
 }
 
+/** Only real web addresses are shown to the model ("#" and empty placeholders are dropped). */
+const isHttpUrl = (v) => typeof v === 'string' && /^https?:\/\//i.test(v.trim());
+
 /**
  * Builds the XML context string from a parsed profile.json object.
  * Returns both a section map (for per-section relevance scoring)
@@ -60,6 +63,7 @@ export function buildProfileXml(profile, fieldOverrides = {}) {
   }
 
   const linksParts = Object.entries(profile.links ?? {})
+    .filter(([, v]) => isHttpUrl(v))
     .map(([k, v]) => wrapTag(k, escapeXml(v)));
 
   const basicInfoContent = [
@@ -86,8 +90,12 @@ export function buildProfileXml(profile, fieldOverrides = {}) {
       wrapTag('tech', escapeXml((p.tech ?? []).join(', '))),
       wrapTag('description', escapeXml(p.description ?? '')),
     ];
+    // Other names the project is known by (e.g. the title used on the portfolio site)
+    if (p.aliases?.length) parts.push(wrapTag('aliases', escapeXml(p.aliases.join(', '))));
     if (p.impact) parts.push(wrapTag('impact', escapeXml(p.impact)));
-    if (p.repoUrl) parts.push(wrapTag('repoUrl', escapeXml(p.repoUrl)));
+    if (p.metrics?.length) parts.push(wrapTag('metrics', escapeXml(p.metrics.join('; '))));
+    if (isHttpUrl(p.repoUrl)) parts.push(wrapTag('repoUrl', escapeXml(p.repoUrl)));
+    if (isHttpUrl(p.liveUrl)) parts.push(wrapTag('liveUrl', escapeXml(p.liveUrl)));
 
     return '  ' + wrapTag('project', '\n    ' + parts.join('\n    ') + '\n  ', { id: p.id ?? '' });
   });
@@ -112,11 +120,16 @@ export function buildProfileXml(profile, fieldOverrides = {}) {
   const achievementsSection = wrapTag('achievements', '\n' + achievementItems.join('\n') + '\n');
 
   // ── preferences (informational, not LLM-facing by default) ──
-  const prefSection = profile.preferences ? wrapTag('preferences', [
-    wrapTag('targetRoles', escapeXml((profile.preferences.targetRoles ?? []).join(', '))),
-    wrapTag('targetIndustries', escapeXml((profile.preferences.targetIndustries ?? []).join(', '))),
-    wrapTag('openToRelocation', String(profile.preferences.openToRelocation ?? false)),
-  ].join('\n  ')) : null;
+  // Only facts that are actually set. An unknown preference (null) used to be coerced to
+  // `false`, which made the bot assert "not open to relocation" with no basis.
+  const prefParts = [];
+  const pr = profile.preferences ?? {};
+  if (pr.targetRoles?.length)      prefParts.push(wrapTag('targetRoles', escapeXml(pr.targetRoles.join(', '))));
+  if (pr.targetIndustries?.length) prefParts.push(wrapTag('targetIndustries', escapeXml(pr.targetIndustries.join(', '))));
+  if (typeof pr.openToRelocation === 'boolean') {
+    prefParts.push(wrapTag('openToRelocation', String(pr.openToRelocation)));
+  }
+  const prefSection = prefParts.length ? wrapTag('preferences', prefParts.join('\n  ')) : null;
 
   // ── Assemble sections map (each section scored independently) ─
   const sections = {
