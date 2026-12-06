@@ -196,7 +196,7 @@ curl http://localhost:3000/manifest
 | Header | Required on | Value |
 |---|---|---|
 | `Content-Type` | All `POST` | `application/json` |
-| `X-Consent-Token` | `/job-match`, `/feedback` | Token ID (`tkn_<uuid>`) issued via `POST /student/tokens`. **Optional in `NODE_ENV=development`, required in production.** |
+| `X-Consent-Token` | optional on `/job-match` | Token ID (`tkn_<uuid>`) issued via `POST /student/tokens`. Without it, `/job-match` is anonymous and limited per IP (see below). **When sent it is always validated**, and then the token's own limit applies. `/chat` and `/feedback` need no token. |
 | `Authorization` | `/student/*`, `/admin/*` | `Bearer <ADMIN_API_KEY>` |
 
 **Standard error envelope (all non-2xx):**
@@ -269,10 +269,9 @@ curl http://localhost:3000/manifest
 ---
 
 #### `POST /chat`
-Core recruiter-facing chat endpoint.
+Core recruiter-facing chat endpoint. Public: abuse is limited by `services/chatLimiter.js`, not by tokens.
 
-**Rate limit:** 100 requests / 24 hours per `X-Consent-Token`
-**Cold-start:** Returns `503` during the 30-second warm-up window.
+**Limits (in order):** global per minute (`CHAT_GLOBAL_PER_MINUTE`), per IP per minute (`RATE_LIMIT_IP_PER_MINUTE`), per session per hour (`RATE_LIMIT_SESSION_MAX`), and a daily budget of model calls (`CHAT_DAILY_LLM_LIMIT`; fixed replies are free).
 
 **Request:**
 ```json
@@ -291,43 +290,55 @@ Core recruiter-facing chat endpoint.
 **Response 200:**
 ```json
 {
-  "reply":              "Yes, Alex has strong Node.js experience from CampusChat [proj-001].",
+  "reply":              "Yes, Alex has strong Node.js experience from CampusChat.",
   "sessionId":          "550e8400-e29b-41d4-a716-446655440000",
   "sourcesUsed":        ["proj-001"],
+  "sources":            [{ "id": "proj-001", "type": "project", "title": "Campus Chat", "path": "/project/webrtc-platform" }],
+  "links":              [],
   "feedbackPrompt":     "Was this helpful?",
   "feedbackId":         "7b8d3f1a-aa4c-4b3e-8c22-1234567890ab",
-  "guardrailViolation": false
+  "guardrailViolation": false,
+  "sessionRestarted":   false,
+  "answeredBy":         "model",
+  "suggestion":         null
 }
 ```
 | Field | Type | Notes |
 |---|---|---|
-| `reply` | `string` | LLM response (guardrail-verified) |
+| `reply` | `string` | Guardrail-verified answer, citation tags already removed |
 | `sessionId` | `uuid` | Persist this and pass back in subsequent turns |
-| `sourcesUsed` | `string[]` | Citation IDs referenced in the reply |
-| `feedbackPrompt` | `string` | Display this next to thumbs up/down buttons |
-| `feedbackId` | `uuid` | Pass to `POST /feedback` when user rates the reply |
-| `guardrailViolation` | `boolean` | `true` means a fallback response was used |
+| `sourcesUsed` | `string[]` | Citation IDs referenced in the answer |
+| `sources` | `object[]` | The same citations as `{ id, type, title, path }`, ready to render as links |
+| `links` | `object[]` | Action links (`{ label, path?, url? }`): resume, contact section, GitHub |
+| `feedbackId` | `uuid` | Pass to `POST /feedback` when the visitor rates the reply |
+| `guardrailViolation` | `boolean` | `true` means a safe fallback was used because the answer could not be verified |
+| `sessionRestarted` | `boolean` | `true` when the `sessionId` you sent was unknown (server restart, expiry): earlier context is gone |
+| `answeredBy` | `'rules' \| 'model'` | `rules` = fixed reply (greeting, resume, contact, comparison block); only `model` answers need a rating |
+| `suggestion` | `'job_match' \| null` | A tool the UI may offer next |
 
-**Error responses:**
+**Streaming (optional).** Send `Accept: text/event-stream` and the response is Server-Sent Events: `stage` events (`{"stage":"reading"|"writing"|"checking"|"revising"}`) while the answer is written and fact-checked, then one `result` event (the JSON body above) or one `error` event (`{ status, error, code, retryAfter? }`). Only progress is streamed, never a partial answer, because the guardrails need the complete text. Requests refused before the pipeline starts (validation, rate limits, injection guard) are always plain JSON with the right status code.
 
-| Code | Cause |
-|---|---|
-| `400` | Invalid `message` (empty / too long) or malformed `sessionId` |
-| `401` | Missing or invalid `X-Consent-Token` (production only) |
-| `429` | Session already processing another request, OR prompt injection detected, OR rate limit exceeded |
-| `503` | Server cold-start window (retry after 30s) |
+**Error responses.** Every error body has a machine-readable `code`; `error` is written for visitors only for the `429` cases.
+
+| Status | `code` | Cause |
+|---|---|---|
+| `400` | `validation` | Invalid `message` (empty / too long) or malformed `sessionId` |
+| `429` | `rate_limited` (+ `reason`: `global` \| `ip` \| `session`, `retryAfter` seconds) | A request limit was hit. `Retry-After` header is set |
+| `429` | `daily_limit` (+ `retryAfter`) | The day's model budget is spent. Fixed replies still work |
+| `429` | `busy` | The session is still processing another request |
+| `429` | `blocked` | Prompt-injection guard. No model call was made |
+| `500` | `server_error` | The model failed or something unexpected broke |
+| `503` | | Cold-start window, if `COLD_START_WINDOW_SECONDS` is set |
 
 ```bash
-# Development (no token needed)
 curl -X POST http://localhost:3000/chat \
   -H "Content-Type: application/json" \
   -d '{"message": "What projects has this candidate built?", "sessionId": null}'
 
-# Production (token required)
-curl -X POST https://your-app.onrender.com/chat \
-  -H "Content-Type: application/json" \
-  -H "X-Consent-Token: tkn_550e8400-e29b-41d4-a716-446655440000" \
-  -d '{"message": "What projects has this candidate built?", "sessionId": null}'
+# Progress events + result
+curl -N -X POST http://localhost:3000/chat \
+  -H "Content-Type: application/json" -H "Accept: text/event-stream" \
+  -d '{"message": "What projects has this candidate built?"}'
 ```
 
 ---
@@ -336,7 +347,12 @@ curl -X POST https://your-app.onrender.com/chat \
 Parses a job description and scores the candidate's profile against it.
 Results are cached by JD hash (24h) — repeat submissions of identical JDs are free.
 
-**Rate limit:** 10 requests / 24 hours per `X-Consent-Token`
+**Access:** two ways in.
+- *With* `X-Consent-Token`: validated, then 10 requests / 24 hours per token.
+- *Without* a token (what the portfolio's chat widget does): `JOB_MATCH_IP_PER_HOUR` analyses per IP per hour, and `JOB_MATCH_DAILY_LIMIT` uncached model runs per UTC day (cached repeats are free). Over a limit: `429` with `code` `rate_limited` or `daily_limit` and `retryAfter` seconds.
+
+`role` (optional) is the visitor's own name for the job; it is used in the summary when the model could not infer one. The summary describes the candidate's fit for a recruiter; a failed extraction (no requirements found) is reported as such and is not cached.
+
 **Cold-start:** Returns `503`
 
 **Request:**
@@ -383,8 +399,8 @@ curl -X POST http://localhost:3000/job-match \
 #### `POST /feedback`
 Records a thumbs-up or thumbs-down signal for a chat reply.
 
-**Rate limit:** None
-**Auth:** `X-Consent-Token` (dev: optional)
+**Rate limit:** `FEEDBACK_IP_PER_HOUR` ratings per IP per hour (`429`, `code: rate_limited`)
+**Auth:** none. A reply holds one vote: sending another signal for the same `feedbackId` changes it (`updated: true`) instead of adding a row.
 
 **Request:**
 ```json
@@ -408,7 +424,6 @@ Records a thumbs-up or thumbs-down signal for a chat reply.
 ```bash
 curl -X POST http://localhost:3000/feedback \
   -H "Content-Type: application/json" \
-  -H "X-Consent-Token: tkn_<id>" \
   -d '{"feedbackId":"7b8d3f1a-...","signal":"thumbs_up"}'
 ```
 

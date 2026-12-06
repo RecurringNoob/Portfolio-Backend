@@ -99,6 +99,11 @@ async function _migrate(client) {
     {
       sql: `CREATE INDEX IF NOT EXISTS idx_feedback_signal 
         ON feedback(signal)`
+    },
+
+    {
+      sql: `CREATE INDEX IF NOT EXISTS idx_feedback_feedback_id 
+        ON feedback(feedback_id)`
     }
   ], "write");
 }

@@ -243,3 +243,68 @@ describe('daily LLM budget', () => {
     expect(res.reply).toContain('resume');
   });
 });
+
+describe('what the widget needs to know about each reply', () => {
+  const UNKNOWN_ID = '99999999-9999-4999-8999-999999999999';
+
+  it('answeredBy tells fixed replies from model answers (so the UI only asks for ratings on the latter)', async () => {
+    expect((await chat({ message: 'Hi there!' })).answeredBy).toBe('rules');
+    askLlm('Tanmay works with React [skills].');
+    expect((await chat({ message: 'Does he know React?' })).answeredBy).toBe('model');
+  });
+
+  it('sessionRestarted is true only when the sent session id is unknown to the server', async () => {
+    askLlm('Tanmay works with React [skills].');
+    const first = await chat({ message: 'Does he know React?' });
+    expect(first.sessionRestarted).toBe(false); // no id sent
+
+    askLlm('Tanmay works with Node.js [skills].');
+    const known = await chat({ message: 'And Node.js?', sessionId: first.sessionId });
+    expect(known.sessionRestarted).toBe(false);
+    expect(known.sessionId).toBe(first.sessionId);
+
+    const lost = await chat({ message: 'Hello', sessionId: UNKNOWN_ID }); // e.g. after a server restart
+    expect(lost.sessionRestarted).toBe(true);
+    expect(lost.sessionId).not.toBe(UNKNOWN_ID);
+
+    const reset = await chat({ message: 'Hello', sessionId: first.sessionId, resetExisting: true });
+    expect(reset.sessionRestarted).toBe(false); // a deliberate reset is not a loss
+  });
+
+  it('sessionRestarted is also set on fixed replies', async () => {
+    const res = await chat({ message: 'Can I see his resume?', sessionId: UNKNOWN_ID });
+    expect(res.sessionRestarted).toBe(true);
+  });
+});
+
+describe('progress stages', () => {
+  const stagesOf = async (message, setup) => {
+    setup?.();
+    const seen = [];
+    await chat({ message, onStage: (s) => seen.push(s) });
+    return seen;
+  };
+
+  it('reports reading, writing, checking for a normal answer', async () => {
+    const seen = await stagesOf('Does he know React?', () => askLlm('Tanmay works with React [skills].'));
+    expect(seen).toEqual(['reading', 'writing', 'checking']);
+  });
+
+  it('reports revising (and checks again) when the first answer needed a correction', async () => {
+    const seen = await stagesOf('Does he know Kubernetes?', () => {
+      askLlm('Tanmay has deep Kubernetes experience [skills].');
+      askLlm('Tanmay works with React and Node.js [skills].');
+    });
+    expect(seen).toEqual(['reading', 'writing', 'checking', 'revising', 'checking']);
+  });
+
+  it('reports no stages for fixed replies (nothing to wait for)', async () => {
+    expect(await stagesOf('Hi there!')).toEqual([]);
+  });
+
+  it('a throwing onStage never breaks the answer', async () => {
+    askLlm('Tanmay works with React [skills].');
+    const res = await chat({ message: 'Does he know React?', onStage: () => { throw new Error('boom'); } });
+    expect(res.reply).toBe('Tanmay works with React.');
+  });
+});

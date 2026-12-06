@@ -77,6 +77,11 @@ const envSchema = z.object({
   CHAT_GLOBAL_PER_MINUTE: z.string().default('60').transform(Number),
   CHAT_DAILY_LLM_LIMIT:   z.string().default('800').transform(Number),
 
+  // ── Other public endpoints (no consent token needed) ─────
+  FEEDBACK_IP_PER_HOUR:   z.string().default('30').transform(Number),  // thumbs up/down per IP
+  JOB_MATCH_IP_PER_HOUR:  z.string().default('5').transform(Number),   // anonymous /job-match per IP
+  JOB_MATCH_DAILY_LIMIT:  z.string().default('40').transform(Number),  // anonymous /job-match LLM runs per UTC day
+
   // ── Deployment ───────────────────────────────────────────
   // Public URL of the portfolio website (used for resume/contact/source links in replies).
   PORTFOLIO_URL: z.preprocess((v) => (v === '' ? undefined : v), z.string().url().optional()),

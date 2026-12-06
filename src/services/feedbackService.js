@@ -10,19 +10,35 @@ import { getDb } from '../db.js';
 const SIGNAL_MAP = { thumbs_up: 1, thumbs_down: -1 };
 
 /**
- * Records a thumbs-up or thumbs-down signal.
+ * Records a thumbs-up or thumbs-down signal. One vote per reply: voting again on the same
+ * feedbackId changes the existing vote instead of adding a second row, so stats can't be
+ * inflated by repeated clicks.
  *
  * @param {object} opts
  * @param {string}  opts.feedbackId - UUID from the /chat response
  * @param {string}  [opts.sessionId]
  * @param {string}  opts.signal     - 'thumbs_up' | 'thumbs_down'
- * @returns {Promise<{ id: string, recorded: boolean }>}
+ * @returns {Promise<{ id: string, recorded: boolean, updated: boolean }>}
  */
 export async function recordFeedback({ feedbackId, sessionId, signal }) {
   const db        = getDb();
-  const id        = randomUUID();
   const signalInt = SIGNAL_MAP[signal] ?? 0;
 
+  const existing = await db.execute({
+    sql:  'SELECT id FROM feedback WHERE feedback_id = ? LIMIT 1',
+    args: [feedbackId],
+  });
+  const row = existing.rows[0];
+
+  if (row) {
+    await db.execute({
+      sql:  'UPDATE feedback SET signal = ?, created_at = ? WHERE id = ?',
+      args: [signalInt, Date.now(), row.id],
+    });
+    return { id: String(row.id), recorded: true, updated: true };
+  }
+
+  const id = randomUUID();
   await db.execute({
     sql:  `
       INSERT INTO feedback (id, feedback_id, session_id, signal, created_at)
@@ -31,7 +47,7 @@ export async function recordFeedback({ feedbackId, sessionId, signal }) {
     args: [id, feedbackId, sessionId ?? null, signalInt, Date.now()],
   });
 
-  return { id, recorded: true };
+  return { id, recorded: true, updated: false };
 }
 
 /**

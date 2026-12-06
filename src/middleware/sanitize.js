@@ -59,7 +59,10 @@ export async function sanitizeMiddleware(request, reply) {
         ip: request.ip,
       }, 'Prompt injection attempt blocked');
 
-      return reply.code(429).send({ error: 'Suspicious request' });
+      return reply.code(429).send({
+        error: "I can't help with that request. Ask about the candidate's projects, skills or experience instead.",
+        code:  'blocked',
+      });
     }
   }
 }
