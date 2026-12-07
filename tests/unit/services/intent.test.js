@@ -58,3 +58,41 @@ describe('classifyIntent — the bugs that were found in review', () => {
     expect(classifyIntent(undefined)).toBeNull();
   });
 });
+
+describe('classifyIntent: questions about the work are never intercepted', () => {
+  // A wrong interception gives a recruiter a canned reply instead of an answer, so every
+  // question about a project, feature or technology must reach the model.
+  test.each([
+    'Does the PDF editor handle resume templates?',
+    'Has he built a resume parser?',
+    'How does he handle contact forms in the e-commerce project?',
+    'What technologies does the contact management part of the college system use?',
+    'Does he know React better than Angular?',
+    'Is he better at backend than frontend?',
+    'Is he better with Python than Java?',
+    'Does he have experience with email triage?',
+    'Did he compare YOLOv5 and YOLOv8?',
+    'How does the AI agent compare calendar events?',
+    'Thanks, and what about his internship?',
+    'Hi, what projects has he built?',
+    'Would he be a good fit for a backend role?',
+  ])('%s goes to the model', (message) => {
+    expect(classifyIntent(message)).toBeNull();
+  });
+
+  test.each([
+    ['resume please', 'resume_request'],
+    ['his CV', 'resume_request'],
+    ['Can I see his resume?', 'resume_request'],
+    ['Where can I download the resume?', 'resume_request'],
+    ['Is there a phone number?', 'contact'],
+    ['How can I contact Tanmay?', 'contact'],
+    ['How do I get in touch?', 'contact'],
+    ['Is he better than other candidates?', 'comparison'],
+    ['Is he better than most graduates?', 'comparison'],
+    ['Compare him with an average graduate', 'comparison'],
+    ['Rate him out of 10', 'comparison'],
+  ])('%s is answered directly as %s', (message, intent) => {
+    expect(classifyIntent(message)).toBe(intent);
+  });
+});

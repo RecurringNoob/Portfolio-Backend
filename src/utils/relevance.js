@@ -31,15 +31,21 @@ const STOP_WORDS = new Set([
   'how', 'does', 'did', 'doe', 'can', 'could', 'would', 'should', 'will', 'any', 'all', 'about',
   'with', 'from', 'that', 'this', 'these', 'those', 'there', 'tell', 'me', 'give', 'show', 'is',
   'in', 'on', 'of', 'to', 'an', 'it', 'at', 'as', 'or', 'be', 'by', 'do', 'if', 'so', 'no', 'my',
+  'he', 'we', 'them', 'us',
   'candidate', 'candidates', 'work', 'worked', 'experience', 'know', 'known',
 ]);
 
-/** Light plural / verb-ending normalisation so "projects" matches "project", "built" stays. */
+/**
+ * Light normalisation so related word forms meet: "projects"/"project", "validate"/"validated"/
+ * "validating"/"validation" all become "validat". It only has to be consistent on both sides.
+ */
 function stem(term) {
   let t = term;
-  if (t.length > 5 && t.endsWith('ing')) t = t.slice(0, -3);
+  if (t.length > 6 && t.endsWith('ion')) t = t.slice(0, -3);
+  else if (t.length > 5 && t.endsWith('ing')) t = t.slice(0, -3);
   else if (t.length > 4 && t.endsWith('ed')) t = t.slice(0, -2);
   if (t.length > 3 && t.endsWith('s') && !t.endsWith('ss')) t = t.slice(0, -1);
+  if (t.length > 4 && t.endsWith('e')) t = t.slice(0, -1);
   return t;
 }
 

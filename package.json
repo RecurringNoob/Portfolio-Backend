@@ -15,7 +15,8 @@
     "test:unit": "node --experimental-vm-modules node_modules/jest/bin/jest.js tests/unit",
     "test:integration": "node --experimental-vm-modules node_modules/jest/bin/jest.js tests/integration",
     "lint": "echo 'No linter configured'",
-    "eval:golden": "node scripts/hallucination-regression.js"
+    "eval:golden": "node scripts/hallucination-regression.js",
+    "golden:build": "node scripts/build-golden-dataset.js"
   },
   "dependencies": {
     "@google/generative-ai": "^0.21.0",

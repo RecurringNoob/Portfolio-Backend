@@ -211,3 +211,36 @@ describe('buildProfileXml() — data hygiene', () => {
     expect(sections.preferences).toBeUndefined();
   });
 });
+
+describe('buildProfileXml(): accomplishments reach the model', () => {
+  const profile = {
+    name: 'A', headline: 'B', education: { degree: 'D', institution: 'I', duration: '2023–2027' },
+    skills: ['Node.js'],
+    projects: [
+      { id: 'proj-001', title: 'P1', tech: ['React'], description: 'short', starBullets: ['Built <fast> sync & drift correction.', 'Second thing.'] },
+      { id: 'proj-002', title: 'P2', tech: ['Go'], description: 'no bullets here' },
+    ],
+    experience: [{ id: 'exp-001', title: 'T', company: 'C', duration: '1', tech: [], description: 'd', starBullets: ['Validated input with Zod.'] }],
+    achievements: [],
+  };
+
+  it('sends project and role starBullets as <highlights>, escaped', () => {
+    const { sections } = buildProfileXml(profile);
+    expect(sections.projects).toContain('<highlights>');
+    expect(sections.projects).toContain('<item>Built &lt;fast&gt; sync &amp; drift correction.</item>');
+    expect(sections.projects).toContain('<item>Second thing.</item>');
+    expect(sections.experience).toContain('<item>Validated input with Zod.</item>');
+  });
+
+  it('writes no empty <highlights> for items without bullets', () => {
+    const { sections } = buildProfileXml(profile);
+    const second = sections.projects.split('<project id="proj-002">')[1];
+    expect(second).not.toContain('highlights');
+  });
+
+  it('highlights text counts when ranking sections for a question', async () => {
+    const { scoreSection } = await import('../../../src/utils/relevance.js');
+    const { sections } = buildProfileXml(profile);
+    expect(scoreSection(sections.experience, 'does he validate input with zod')).toBeGreaterThan(0.5);
+  });
+});

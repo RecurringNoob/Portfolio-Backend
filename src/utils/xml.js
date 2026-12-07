@@ -36,6 +36,17 @@ export function wrapTag(tag, content, attrs = {}) {
   return `<${tag}${attrStr}>${content}</${tag}>`;
 }
 
+/**
+ * The concrete accomplishments behind a project or role (the profile's `starBullets`) as
+ * <highlights>. Without them the model only has a one- or two-sentence description and has to
+ * answer "what exactly did he do?" with "the profile doesn't say" even though it does.
+ */
+function highlightsTag(bullets) {
+  const items = (Array.isArray(bullets) ? bullets : []).filter((b) => typeof b === 'string' && b.trim());
+  if (items.length === 0) return null;
+  return wrapTag('highlights', '\n      ' + items.map((b) => wrapTag('item', escapeXml(b))).join('\n      ') + '\n    ');
+}
+
 /** Only real web addresses are shown to the model ("#" and empty placeholders are dropped). */
 const isHttpUrl = (v) => typeof v === 'string' && /^https?:\/\//i.test(v.trim());
 
@@ -94,6 +105,8 @@ export function buildProfileXml(profile, fieldOverrides = {}) {
     if (p.aliases?.length) parts.push(wrapTag('aliases', escapeXml(p.aliases.join(', '))));
     if (p.impact) parts.push(wrapTag('impact', escapeXml(p.impact)));
     if (p.metrics?.length) parts.push(wrapTag('metrics', escapeXml(p.metrics.join('; '))));
+    const projectHighlights = highlightsTag(p.starBullets);
+    if (projectHighlights) parts.push(projectHighlights);
     if (isHttpUrl(p.repoUrl)) parts.push(wrapTag('repoUrl', escapeXml(p.repoUrl)));
     if (isHttpUrl(p.liveUrl)) parts.push(wrapTag('liveUrl', escapeXml(p.liveUrl)));
 
@@ -110,6 +123,8 @@ export function buildProfileXml(profile, fieldOverrides = {}) {
       wrapTag('tech', escapeXml((e.tech ?? []).join(', '))),
       wrapTag('description', escapeXml(e.description ?? '')),
     ];
+    const roleHighlights = highlightsTag(e.starBullets);
+    if (roleHighlights) parts.push(roleHighlights);
     return '  ' + wrapTag('role', '\n    ' + parts.join('\n    ') + '\n  ', { id: e.id ?? '' });
   });
   const experienceSection = wrapTag('experience', '\n' + roleItems.join('\n') + '\n');

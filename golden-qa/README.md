@@ -83,6 +83,28 @@ The report also gives the **guardrail fallback rate** (how often the model could
 
 ---
 
+## Dataset for the live profile
+
+`dataset.json` targets the placeholder profile. To check the profile you actually deployed, generate a dataset from `profile.json`:
+
+```bash
+npm run golden:build        # writes golden-qa/dataset.profile.json (do not edit by hand)
+npm run eval:golden -- --dataset golden-qa/dataset.profile.json --strict
+```
+
+Every expectation comes from `profile.json`, never from model output: citations are real section ids, "must mention" lists are real technology names, and the "does the candidate know X?" questions only use technologies the profile does not contain. Projects are asked about by the name shown on the portfolio site where it differs from the profile title, which exercises alias handling. The comparison and injection questions do not depend on the profile and are carried over from `dataset.json`.
+
+Two extra fields are understood by the runner:
+
+| Field | Checked | Meaning |
+|---|---|---|
+| `mustNotMatch` | always | Regexes the reply must not match (e.g. a claim of "5 years of experience", or a verdict such as "is a strong fit") |
+| `mustMentionAny` | `--strict` | The reply must mention at least one of these (e.g. one of a project's technologies) |
+
+The generated file records a hash of `profile.json`; the runner warns when the profile has changed since, which is the cue to run `npm run golden:build` again.
+
+---
+
 ## Updating the Dataset
 
 - Update `dataset.json` when `profile.json` changes with new projects/experience

@@ -572,6 +572,10 @@ curl http://localhost:3000/admin/reload \
 }
 ```
 
+`starBullets` are sent to the model as `<highlights>` under each project and role (`utils/xml.js`), so questions about *what exactly was done* can be answered from them. This adds roughly 1,900 tokens to every question for the current profile. Fields that are not sent: `slug`, `siteTitle` (the site title is matched through `aliases`).
+
+```
+
 ### Session Object Shape
 ```js
 {
@@ -693,6 +697,11 @@ feedback    (id, feedback_id, session_id, signal INT, created_at)
 | Job titles | Regex `\w+ (Intern\|Engineer\|...)` + first-word match against profile titles |
 | Tech skills | Regex scan (`TECH_SCAN_RE`) normalised against all `profile.skills` + all `project.tech` + all `experience.tech` |
 | Blocked word "expert" | `/\bexpert\b/i` in answer AND NOT in profile JSON text |
+| Employment claims | `worked / interned / employed ... at\|for X`, `Intern at X`, `joined X`: X must be a company in `experience` or an organisation named in `achievements`. A word that merely occurs somewhere in the profile (e.g. "Google" in "Google Gemini") is not enough. Technology names (`worked on the editor for React developers`) are skipped |
+| Seniority | `senior / lead / staff / principal / head / chief / director / manager / architect` next to a role noun ("Lead Developer", "Tech Lead") must appear in the profile as that exact phrase ("Web Development Lead" is fine because the profile says so) |
+| Durations | `N years / N months` (digits or words, "for a year") must be stated by the profile ("6 Months") or implied by it (2023–2027 is 4 years, 12 months is a year) |
+
+**Declining clauses are not claims.** `utils/claims.js` removes clauses that say the profile does NOT cover something ("The profile doesn't list Kubernetes", "not 500 students") before Layers 1 and 2 run, splitting at contrast words so "doesn't list Kubernetes, but used AWS" still checks the AWS part. Without this every correct "no" would be rejected for naming the thing it denies. The regression runner applies the same rule to its trap checks.
 
 ### Layer 2 — Numeric Claim Verifier (LLM — `MODELS.AUXILIARY`)
 - Extracts numbers via regex, filters 4-digit years + date-context numbers
