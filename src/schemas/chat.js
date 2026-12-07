@@ -37,6 +37,25 @@ export const ChatResponseSchema = z.object({
 
   /** True if the guardrail system suppressed or modified the LLM answer */
   guardrailViolation: z.boolean().optional(),
+
+  /** Structured citations for the UI (title + site path), derived from sourcesUsed */
+  sources: z.array(z.object({
+    id: z.string(), type: z.string(), title: z.string(), path: z.string(),
+  })).optional(),
+
+  /** Action links (resume, contact section, GitHub) for fixed replies */
+  links: z.array(z.object({
+    label: z.string(), path: z.string().optional(), url: z.string().optional(),
+  })).optional(),
+
+  /** True when the sent sessionId was unknown (server restart / expiry): earlier context is lost */
+  sessionRestarted: z.boolean().optional(),
+
+  /** 'rules' = fixed reply with no model call; 'model' = generated and guardrail-checked */
+  answeredBy: z.enum(['rules', 'model']).optional(),
+
+  /** A tool the UI may offer next, e.g. 'job_match' */
+  suggestion: z.enum(['job_match']).nullable().optional(),
 });
 
 /** @typedef {import('zod').infer<typeof ChatRequestSchema>} ChatRequest */

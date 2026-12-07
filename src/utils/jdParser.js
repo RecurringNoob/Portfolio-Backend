@@ -64,20 +64,49 @@ async function _parseSingle(jdText) {
 }
 
 /**
- * Builds a human-readable recommendation string from ATS score.
+ * Builds the one-line summary shown to the recruiter. It describes the candidate's fit; it is
+ * not advice to the candidate.
  * @private
  */
-function _buildRecommendation(atsScore, missingKeywords, roleType) {
-  const role = roleType || 'this role';
-  if (atsScore >= 0.8) {
-    return `Strong match for ${role} — the candidate's skills are well-aligned with the requirements.`;
+function _buildRecommendation({ atsScore, matched, required, missing, role }) {
+  const forRole = role || 'this role';
+
+  if (required === 0) {
+    return "No specific required skills were found in that text, so no match score could be worked out. " +
+      'Paste the full job description, including its requirements section.';
   }
-  if (atsScore >= 0.5) {
-    const gaps = missingKeywords.slice(0, 3).join(', ') || 'minor differences';
-    return `Moderate match for ${role}. Key gaps: ${gaps}. Consider highlighting transferable experience.`;
-  }
-  const gaps = missingKeywords.slice(0, 3).join(', ') || 'several areas';
-  return `Partial match for ${role}. Significant gaps: ${gaps}. Upskilling in these areas would strengthen the application.`;
+
+  const covered = `${matched} of ${required} required skills appear in the profile`;
+  const gaps    = missing.slice(0, 3).join(', ');
+
+  if (atsScore >= 0.8) return `Strong match for ${forRole}: ${covered}.`;
+  if (atsScore >= 0.5) return `Moderate match for ${forRole}: ${covered}. Not listed in the profile: ${gaps || 'minor differences'}.`;
+  return `Partial match for ${forRole}: ${covered}. Not listed in the profile: ${gaps || 'several areas'}.`;
+}
+
+// ── Keyword matching ──────────────────────────────────────────────────────
+
+/** "Node.js", "nodejs" and "node js" are the same skill. */
+const canon = (s) => String(s).toLowerCase().replace(/[.\-\s]+/g, '');
+
+const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** True when `needle` appears in `haystack` as a whole word (optionally pluralised). */
+const wholeWord = (needle, haystack) =>
+  new RegExp(`(?:^|[^a-z0-9+#])${escapeRe(needle)}s?(?![a-z0-9+#])`).test(haystack);
+
+/**
+ * A requirement matches a skill when they are the same skill after canonicalising, or one
+ * contains the other as a whole word ("rest apis" ~ "rest api", "node.js developer" ~ "node.js").
+ * Whole-word matching keeps "java" from matching "javascript" and "git" from matching "github";
+ * one- and two-letter names ("C", "R", "Go") only ever match exactly.
+ * Both arguments must already be lowercase.
+ */
+function skillsMatch(requirement, skill) {
+  if (!requirement || !skill) return false;
+  if (canon(requirement) === canon(skill)) return true;
+  if (requirement.length <= 2 || skill.length <= 2) return false;
+  return wholeWord(skill, requirement) || wholeWord(requirement, skill);
 }
 
 // ── Public API ────────────────────────────────────────────────────────────
@@ -87,6 +116,8 @@ function _buildRecommendation(atsScore, missingKeywords, roleType) {
  *
  * @param {string} jdText  - Raw job description text
  * @param {object} profile - Parsed profile.json object
+ * @param {{ role?: string }} [options] - `role` is the visitor's own name for the job; it is
+ *   used in the summary when the model could not infer one
  * @returns {Promise<{
  *   atsScore:        number,
  *   matchedKeywords: string[],
@@ -96,20 +127,32 @@ function _buildRecommendation(atsScore, missingKeywords, roleType) {
  *   jdHash:          string
  * }>}
  */
-export async function parseJD(jdText, profile) {
+export async function parseJD(jdText, profile, { role = '' } = {}) {
   const jdHash          = sha256(jdText);
   const profileVersion  = profile._profileVersion ?? sha256(JSON.stringify(profile)).slice(0, 12);
   const cacheKey        = `${jdHash}::${profileVersion}`;
 
+  const respond = (analysis, cached) => ({
+    atsScore:        analysis.atsScore,
+    matchedKeywords: analysis.matchedKeywords,
+    missingKeywords: analysis.missingKeywords,
+    recommendation:  _buildRecommendation({
+      atsScore: analysis.atsScore,
+      matched:  analysis.matchedKeywords.length,
+      required: analysis.requiredCount,
+      missing:  analysis.missingKeywords,
+      role:     String(role).trim() || analysis.roleType,
+    }),
+    cached,
+    jdHash,
+  });
+
   // ── Cache hit ──────────────────────────────────────────────────────────
-  const cached = JD_CACHE.get(cacheKey);
-  if (cached && Date.now() - cached.cachedAt < CACHE_TTL) {
-    return { ...cached.result, cached: true, jdHash };
-  }
+  const hit = JD_CACHE.get(cacheKey);
+  if (hit && Date.now() - hit.cachedAt < CACHE_TTL) return respond(hit.analysis, true);
 
   // ── LLM extraction ────────────────────────────────────────────────────
   let required     = [];
-  let nice_to_have = [];
   let role_type    = '';
 
   const tokenCount = countTokens(jdText);
@@ -118,7 +161,6 @@ export async function parseJD(jdText, profile) {
     // Single pass
     const parsed = await _parseSingle(jdText);
     required     = parsed.required     ?? [];
-    nice_to_have = parsed.nice_to_have ?? [];
     role_type    = parsed.role_type    ?? '';
   } else {
     // Two-pass: split at midpoint, run in parallel
@@ -129,45 +171,38 @@ export async function parseJD(jdText, profile) {
       _parseSingle(words.slice(mid).join(' ')),
     ]);
     required     = [...new Set([...(p1.required ?? []),     ...(p2.required ?? [])])];
-    nice_to_have = [...new Set([...(p1.nice_to_have ?? []), ...(p2.nice_to_have ?? [])])];
     role_type    = p1.role_type || p2.role_type || '';
   }
 
   // ── ATS scoring ───────────────────────────────────────────────────────
-  const allProfileSkills = new Set([
-    ...(profile.skills      ?? []).map((s) => s.toLowerCase()),
-    ...(profile.projects    ?? []).flatMap((p) => (p.tech ?? []).map((t) => t.toLowerCase())),
-    ...(profile.experience  ?? []).flatMap((e) => (e.tech ?? []).map((t) => t.toLowerCase())),
-  ]);
+  const profileSkills = [...new Set([
+    ...(profile.skills      ?? []),
+    ...(profile.projects    ?? []).flatMap((p) => p.tech ?? []),
+    ...(profile.experience  ?? []).flatMap((e) => e.tech ?? []),
+  ].map((v) => String(v).toLowerCase().trim()).filter(Boolean))];
 
-  const normalizedRequired = required.map((k) => k.toLowerCase());
+  const requirements = [...new Set(
+    required.filter((k) => typeof k === 'string' && k.trim()).map((k) => k.toLowerCase().trim()),
+  )];
 
-  const matchedKeywords = normalizedRequired.filter((k) =>
-    allProfileSkills.has(k) ||
-    [...allProfileSkills].some((s) => s.includes(k) || k.includes(s)),
-  );
+  const matchedKeywords = requirements.filter((k) => profileSkills.some((s) => skillsMatch(k, s)));
+  const missingKeywords = requirements.filter((k) => !matchedKeywords.includes(k));
 
-  const missingKeywords = normalizedRequired.filter((k) => !matchedKeywords.includes(k));
-
-  const atsScore = normalizedRequired.length > 0
-    ? matchedKeywords.length / normalizedRequired.length
-    : 0;
-
-  const recommendation = _buildRecommendation(atsScore, missingKeywords, role_type);
-
-  const result = {
-    atsScore:        Math.round(atsScore * 100) / 100,
-    matchedKeywords: [...new Set(matchedKeywords)],
-    missingKeywords: [...new Set(missingKeywords)],
-    recommendation,
-    cached:          false,
-    jdHash,
+  const analysis = {
+    atsScore:        requirements.length > 0
+      ? Math.round((matchedKeywords.length / requirements.length) * 100) / 100
+      : 0,
+    matchedKeywords,
+    missingKeywords,
+    requiredCount:   requirements.length,
+    roleType:        typeof role_type === 'string' ? role_type : '',
   };
 
-  // ── Cache miss → store ────────────────────────────────────────────────
-  JD_CACHE.set(cacheKey, { result, cachedAt: Date.now() });
+  // An extraction that found nothing is a failure (model error, bad JSON, or text that is not a
+  // job description). Caching it would replay the failure for 24 hours.
+  if (requirements.length > 0) JD_CACHE.set(cacheKey, { analysis, cachedAt: Date.now() });
 
-  return result;
+  return respond(analysis, false);
 }
 
 /** Clears the JD parse cache — use in tests only. */

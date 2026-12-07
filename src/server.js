@@ -105,12 +105,16 @@ server.setErrorHandler((error, request, reply) => {
     return reply.code(400).send({
       error: 'Validation Error',
       message: error.message,
+      code: 'validation',
     });
   }
 
-  return reply.code(error.statusCode ?? 500).send({
+  const status = error.statusCode ?? 500;
+  return reply.code(status).send({
     error: 'Internal Server Error',
     message: config.NODE_ENV === 'production' ? 'An unexpected error occurred.' : error.message,
+    // Machine-readable, so the widget can show its own wording instead of printing `error`
+    ...(status >= 500 ? { code: 'server_error' } : {}),
   });
 });
 

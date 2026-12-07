@@ -15,6 +15,10 @@
  *  7. Session update — appendTurn (triggers summarization if needed)
  *  8. Return — clean reply (citation tags stripped), structured `sources`, `links`, and
  *             the legacy fields (sourcesUsed, feedbackId, guardrailViolation)
+ *
+ * `onStage` (optional) is told where the pipeline is — 'reading' | 'writing' | 'checking' |
+ * 'revising' — so the route can stream honest progress to the widget while the answer is
+ * generated and verified. It never affects the result.
  */
 
 import { randomUUID } from 'crypto';
@@ -125,6 +129,7 @@ function extractCitations(text) {
  * @param {string}      [options.companyContext='']   - Company context from token (Phase 3)
  * @param {string}      [options.ip='unknown']
  * @param {{ exhausted: boolean, retryAfter: number }} [options.llmBudget] - Daily LLM budget status
+ * @param {(stage: 'reading'|'writing'|'checking'|'revising') => void} [options.onStage]
  * @returns {Promise<{
  *   reply: string,
  *   sessionId: string,
@@ -134,6 +139,9 @@ function extractCitations(text) {
  *   feedbackPrompt: string,
  *   feedbackId: string,
  *   guardrailViolation: boolean,
+ *   sessionRestarted: boolean,
+ *   answeredBy: 'rules'|'model',
+ *   suggestion: 'job_match'|null,
  *   usedLlm: boolean
  * }>}
  */
@@ -145,12 +153,17 @@ export async function chat({
   companyContext    = '',
   ip                = 'unknown', // eslint-disable-line no-unused-vars
   llmBudget         = { exhausted: false, retryAfter: 0 },
+  onStage           = null,
 }) {
   const feedbackId = randomUUID();
   const profile = getProfile();
+  const stage = (name) => { try { onStage?.(name); } catch { /* progress is best-effort */ } };
 
   // ── 1. Session ──────────────────────────────────────────────────────────
   const session = getOrCreateSession(sessionId, resetExisting);
+  // The client sent an id the server no longer knows (restart, idle eviction): the visitor's
+  // earlier messages are gone, and the UI should say so instead of answering as if nothing happened.
+  const sessionRestarted = Boolean(sessionId) && !resetExisting && session.sessionId !== sessionId;
 
   // ── 2. Concurrency lock ─────────────────────────────────────────────────
   return withSessionLock(session, async (lockedSession) => {
@@ -159,16 +172,17 @@ export async function chat({
     // ── 3. Intent routing (no LLM) ──────────────────────────────────────
     const canned = cannedReply(classifyIntent(message), profile);
     if (canned) {
-      return _buildResponse({ reply: canned.reply, links: canned.links, sessionId: sid, feedbackId });
+      return _buildResponse({ reply: canned.reply, links: canned.links, sessionId: sid, feedbackId, sessionRestarted });
     }
 
     // Messages over ~1500 tokens are almost certainly pasted JDs.
     if (countTokens(message) > 1500) {
       return _buildResponse({
         reply:
-          'Your message looks like a job description. For a full ATS skills-gap analysis, ' +
-          'please use the /job-match endpoint with your job description.',
-        sessionId: sid, feedbackId,
+          'That looks like a job description. Use "Match a job" in this chat and I can ' +
+          'compare it with the profile, showing which required skills match and which are missing.',
+        suggestion: 'job_match',
+        sessionId: sid, feedbackId, sessionRestarted,
       });
     }
 
@@ -184,6 +198,7 @@ export async function chat({
     }
 
     // ── 5. Context + prompts ────────────────────────────────────────────
+    stage('reading');
     // Guardrails check against what the model was allowed to see (hidden fields removed).
     const visibleProfile = getVisibleProfile(fieldOverrides);
     const { mostRelevant, otherSections } = buildContextForQuery(message, fieldOverrides);
@@ -207,6 +222,7 @@ export async function chat({
 
     for (let attempt = 1; attempt <= 2; attempt++) {
       let raw;
+      stage(attempt === 1 ? 'writing' : 'revising');
       try {
         raw = await llm.generateStream({
           model:       MODELS.PRIMARY,
@@ -245,6 +261,7 @@ export async function chat({
         );
       }
 
+      stage('checking');
       const guard = await runGuardrails(raw, visibleProfile);
 
       if (guard.passed) {
@@ -283,6 +300,7 @@ export async function chat({
       sources:     describeSources(sourcesUsed, profile),
       feedbackId,
       guardrailViolation,
+      sessionRestarted,
       usedLlm:     true,
     });
   });
@@ -293,7 +311,7 @@ export async function chat({
 function _buildResponse({
   reply, sessionId, feedbackId,
   sourcesUsed = [], sources = [], links = [],
-  guardrailViolation = false, usedLlm = false,
+  guardrailViolation = false, sessionRestarted = false, suggestion = null, usedLlm = false,
 }) {
   return {
     reply,
@@ -304,6 +322,9 @@ function _buildResponse({
     feedbackPrompt: 'Was this helpful?',
     feedbackId,
     guardrailViolation,
+    sessionRestarted,        // true: the sent sessionId was unknown, so earlier context is gone
+    answeredBy: usedLlm ? 'model' : 'rules', // 'rules' = fixed reply (greeting, resume...), no thumbs needed
+    suggestion,              // e.g. 'job_match': the UI can offer that tool
     usedLlm, // internal: the route strips this before sending
   };
 }
