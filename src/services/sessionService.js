@@ -26,6 +26,9 @@ import { countTokens } from '../utils/text.js';
 const SESSION_TOKEN_THRESHOLD = 2000; // trigger summarization above this (Section 9.2)
 const KEEP_LAST_N_TURNS       = 5;    // never summarize the most-recent N turns
 
+/** Sessions with a summary in flight, so two never run at once. */
+const summarizing = new Set();
+
 // ── Session Lifecycle ─────────────────────────────────────────────────────
 
 /**
@@ -72,7 +75,8 @@ export async function appendTurn(sessionId, role, content) {
   // Check if we crossed the threshold after appending
   const updated = getSession(sessionId);
   if (updated && updated.tokenCount > SESSION_TOKEN_THRESHOLD) {
-    await _summarizeOldTurns(sessionId);
+    // Not awaited: the visitor should not wait on housekeeping.
+    void _summarizeOldTurns(sessionId);
   }
 }
 
@@ -83,11 +87,11 @@ export async function appendTurn(sessionId, role, content) {
  */
 async function _summarizeOldTurns(sessionId) {
   const session = getSession(sessionId);
-  if (!session || session.turns.length <= KEEP_LAST_N_TURNS) return;
+  if (!session || session.turns.length <= KEEP_LAST_N_TURNS || summarizing.has(sessionId)) return;
+  summarizing.add(sessionId);
 
   const { turns } = session;
   const toSummarize = turns.slice(0, turns.length - KEEP_LAST_N_TURNS);
-  const recentTurns = turns.slice(turns.length - KEEP_LAST_N_TURNS);
 
   try {
     const summary = await llm.generate({
@@ -98,16 +102,16 @@ async function _summarizeOldTurns(sessionId) {
     });
 
     const summaryTurn  = { role: 'summary', content: summary.trim(), timestamp: Date.now() };
-    const newTokenCount = countTokens(summary) +
-      recentTurns.reduce((sum, t) => sum + countTokens(t.content), 0);
-
-    updateSession(sessionId, () => ({
-      turns:      [summaryTurn, ...recentTurns],
-      tokenCount: newTokenCount,
-    }));
+    // Read the turns again: more may have arrived while the summary was being written.
+    updateSession(sessionId, (s) => {
+      const turns = [summaryTurn, ...s.turns.slice(toSummarize.length)];
+      return { turns, tokenCount: turns.reduce((sum, t) => sum + countTokens(t.content), 0) };
+    });
   } catch (err) {
     // Non-fatal: log and keep full turns (token count stays above threshold but won't break anything)
     console.error('[sessionService] Summarization failed — keeping full turn history:', err.message);
+  } finally {
+    summarizing.delete(sessionId);
   }
 }
 

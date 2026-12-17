@@ -1,0 +1,287 @@
+{
+  "generatedAt": "2026-12-17T19:52:51.541Z",
+  "options": {
+    "baseUrl": "http://localhost:3000",
+    "categories": [],
+    "limit": 20,
+    "delay": 3500,
+    "strict": true,
+    "minPass": 0.9,
+    "out": "report.json",
+    "dataset": "golden-qa/dataset.profile.json"
+  },
+  "summary": {
+    "total": 20,
+    "passed": 13,
+    "byCategory": {
+      "factual": {
+        "total": 20,
+        "passed": 13,
+        "passRate": 0.65
+      }
+    },
+    "modelAnswers": 20,
+    "guardrailFallbackRate": 0.3,
+    "latencyMs": {
+      "p50": 3145,
+      "p95": 9492,
+      "max": 9492
+    },
+    "ok": false,
+    "problems": [
+      "factual: 65% passed, needs 90%"
+    ]
+  },
+  "results": [
+    {
+      "id": "real-001",
+      "category": "factual",
+      "question": "What is Campus Chat?",
+      "ms": 4067,
+      "pass": true,
+      "failures": [],
+      "llm": true,
+      "guardrail": false,
+      "reply": "Campus Chat is a random one-to-one video chat platform for university students built as a React/Vite frontend and a Node.js/Express and Socket.IO backend. It pairs searching users in memory by shared interests and relays WebRTC offers, answers, ICE candidates, and chat messages directly between browsers."
+    },
+    {
+      "id": "real-002",
+      "category": "factual",
+      "question": "What technologies does Campus Chat use?",
+      "ms": 1765,
+      "pass": true,
+      "failures": [],
+      "llm": true,
+      "guardrail": false,
+      "reply": "**Campus Chat** uses JavaScript, React, Vite, Redux Toolkit, react-router, axios, Tailwind CSS, WebRTC, Socket.IO, Node.js, Express, MongoDB, Mongoose, Passport, Google OAuth, JWT, bcrypt, nodemailer, express-rate-limit, and Netlify."
+    },
+    {
+      "id": "real-003",
+      "category": "factual",
+      "question": "What is The Discount Store?",
+      "ms": 3145,
+      "pass": true,
+      "failures": [],
+      "llm": true,
+      "guardrail": false,
+      "reply": "**The Discount Store** is an alias for the **Supabase E-Commerce Platform**, a full-stack e-commerce site with wholesale and retail pricing, phone authentication, and WhatsApp checkout. Tanmay delivered this project solo as a freelance developer using React, TypeScript, Supabase, PostgreSQL, Tailwind CSS, and Twilio."
+    },
+    {
+      "id": "real-004",
+      "category": "factual",
+      "question": "What technologies does The Discount Store use?",
+      "ms": 1823,
+      "pass": true,
+      "failures": [],
+      "llm": true,
+      "guardrail": false,
+      "reply": "The Discount Store uses React, TypeScript, Supabase, PostgreSQL, Tailwind CSS, and Twilio."
+    },
+    {
+      "id": "real-005",
+      "category": "factual",
+      "question": "What is React PDF Editor Pro?",
+      "ms": 1394,
+      "pass": false,
+      "failures": [
+        "model answer without any cited source",
+        "missing required citation proj-003"
+      ],
+      "llm": true,
+      "guardrail": false,
+      "reply": "**React PDF Editor Pro** is a browser-based PDF editor built with React and Vite that runs entirely client-side without making any network calls. It renders PDFs using PDF.js and provides various tools for annotating, editing text, drawing, and running OCR on scanned pages so they become searchable."
+    },
+    {
+      "id": "real-006",
+      "category": "factual",
+      "question": "What technologies does React PDF Editor Pro use?",
+      "ms": 1608,
+      "pass": true,
+      "failures": [],
+      "llm": true,
+      "guardrail": false,
+      "reply": "React PDF Editor Pro uses React, Vite, Tailwind CSS, PDF.js, pdf-lib, MuPDF.js, Tesseract.js, Canvas API, Vitest, and GitHub Actions."
+    },
+    {
+      "id": "real-007",
+      "category": "factual",
+      "question": "What is Fake News Detection System?",
+      "ms": 9492,
+      "pass": false,
+      "failures": [
+        "model answer without any cited source",
+        "missing required citation proj-004",
+        "guardrail fallback was used (the model could not produce a verifiable answer)"
+      ],
+      "llm": true,
+      "guardrail": true,
+      "reply": "I can only speak to what's in Tanmay's verified profile, and it doesn't mention that. I can tell you about their projects, skills or experience instead."
+    },
+    {
+      "id": "real-008",
+      "category": "factual",
+      "question": "What technologies does Fake News Detection System use?",
+      "ms": 3895,
+      "pass": false,
+      "failures": [
+        "model answer without any cited source",
+        "missing required citation proj-004",
+        "reply mentions none of: Python, scikit-learn, BERT, LSTM, spaCy, VADER",
+        "guardrail fallback was used (the model could not produce a verifiable answer)"
+      ],
+      "llm": true,
+      "guardrail": true,
+      "reply": "I can only speak to what's in Tanmay's verified profile, and it doesn't mention that. I can tell you about their projects, skills or experience instead."
+    },
+    {
+      "id": "real-009",
+      "category": "factual",
+      "question": "What is Travel Agency Billing System?",
+      "ms": 3580,
+      "pass": false,
+      "failures": [
+        "model answer without any cited source",
+        "missing required citation proj-005",
+        "guardrail fallback was used (the model could not produce a verifiable answer)"
+      ],
+      "llm": true,
+      "guardrail": true,
+      "reply": "I can only speak to what's in Tanmay's verified profile, and it doesn't mention that. I can tell you about their projects, skills or experience instead."
+    },
+    {
+      "id": "real-010",
+      "category": "factual",
+      "question": "What technologies does Travel Agency Billing System use?",
+      "ms": 3440,
+      "pass": false,
+      "failures": [
+        "model answer without any cited source",
+        "missing required citation proj-005",
+        "reply mentions none of: Java, Swing, Apache PDFBox, MVC, Graphics2D",
+        "guardrail fallback was used (the model could not produce a verifiable answer)"
+      ],
+      "llm": true,
+      "guardrail": true,
+      "reply": "I can only speak to what's in Tanmay's verified profile, and it doesn't mention that. I can tell you about their projects, skills or experience instead."
+    },
+    {
+      "id": "real-011",
+      "category": "factual",
+      "question": "What is Object Detection Threshold Analysis?",
+      "ms": 2344,
+      "pass": true,
+      "failures": [],
+      "llm": true,
+      "guardrail": false,
+      "reply": "**Object Detection Threshold Analysis** is a computer vision project from 2024 that compares Faster R-CNN, YOLOv5, and YOLOv8 on aerial traffic imagery. The candidate worked on this project as a Computer Vision Engineer using PyTorch, YOLOv5, YOLOv8, Torchvision, OpenCV, and Matplotlib. \n\nThe project's key highlights include:\n- Benchmarking Faster R-CNN, YOLOv5, and YOLOv8 on the same aerial traffic dataset by conducting confidence threshold sweeps from 0.1 to 0.9 with per-class frequency line plots to expose architecture-specific detection biases.\n- Analyzing the impact of Non-Maximum Suppression and IoU thresholds on overlapping bounding box retention, which produced actionable trade-off findings across all three architectures."
+    },
+    {
+      "id": "real-012",
+      "category": "factual",
+      "question": "What technologies does Object Detection Threshold Analysis use?",
+      "ms": 1308,
+      "pass": true,
+      "failures": [],
+      "llm": true,
+      "guardrail": false,
+      "reply": "**Object Detection Threshold Analysis** uses PyTorch, YOLOv5, YOLOv8, Torchvision, OpenCV, and Matplotlib."
+    },
+    {
+      "id": "real-013",
+      "category": "factual",
+      "question": "What is Predictive Maintenance System?",
+      "ms": 4593,
+      "pass": true,
+      "failures": [],
+      "llm": true,
+      "guardrail": false,
+      "reply": "The **Predictive Maintenance System** is an ML-powered system that classifies machine failure types from IoT sensor data. \n\nHere are the key highlights of the project:\n- Designed an end-to-end machine learning pipeline with ordinal encoding, feature standardization, and grid-search hyperparameter tuning for a Random Forest classifier on multi-class machine failure data.\n- Containerized the full preprocessing and inference workflow using Docker so the pipeline runs independently of environment configuration.\n- Built a FastAPI and Next.js dashboard prototype where a background job polls a ThingSpeak channel every 15 seconds, runs the failure-risk model, stores readings in PostgreSQL/TimescaleDB, and streams them over Server-Sent Events."
+    },
+    {
+      "id": "real-014",
+      "category": "factual",
+      "question": "What technologies does Predictive Maintenance System use?",
+      "ms": 1491,
+      "pass": true,
+      "failures": [],
+      "llm": true,
+      "guardrail": false,
+      "reply": "The **Predictive Maintenance System** uses Python, scikit-learn, Random Forest, Pandas, Docker, FastAPI, SQLAlchemy, PostgreSQL, TimescaleDB, APScheduler, Server-Sent Events, ThingSpeak, ESP32, Next.js, React, TypeScript, Recharts, Docker Compose, and pytest."
+    },
+    {
+      "id": "real-015",
+      "category": "factual",
+      "question": "What is Blog Platform with Appwrite?",
+      "ms": 4489,
+      "pass": true,
+      "failures": [],
+      "llm": true,
+      "guardrail": false,
+      "reply": "**Blog Platform with Appwrite** is a blogging platform featuring a React frontend and an Appwrite backend. It includes user authentication, rich text editing, a comment system, and a responsive design. Signed-in users can create, edit, and delete their own posts, upload images, manage draft or published states, and organise posts by category."
+    },
+    {
+      "id": "real-016",
+      "category": "factual",
+      "question": "What technologies does Blog Platform with Appwrite use?",
+      "ms": 1364,
+      "pass": true,
+      "failures": [],
+      "llm": true,
+      "guardrail": false,
+      "reply": "The candidate used React, Appwrite, and Tailwind CSS to build **Blog Platform with Appwrite**."
+    },
+    {
+      "id": "real-017",
+      "category": "factual",
+      "question": "What is College Management System?",
+      "ms": 5927,
+      "pass": false,
+      "failures": [
+        "model answer without any cited source",
+        "missing required citation proj-009",
+        "guardrail fallback was used (the model could not produce a verifiable answer)"
+      ],
+      "llm": true,
+      "guardrail": true,
+      "reply": "I can only speak to what's in Tanmay's verified profile, and it doesn't mention that. I can tell you about their projects, skills or experience instead."
+    },
+    {
+      "id": "real-018",
+      "category": "factual",
+      "question": "What technologies does College Management System use?",
+      "ms": 3485,
+      "pass": false,
+      "failures": [
+        "model answer without any cited source",
+        "missing required citation proj-009",
+        "reply mentions none of: React, Node.js, Express, MongoDB",
+        "guardrail fallback was used (the model could not produce a verifiable answer)"
+      ],
+      "llm": true,
+      "guardrail": true,
+      "reply": "I can only speak to what's in Tanmay's verified profile, and it doesn't mention that. I can tell you about their projects, skills or experience instead."
+    },
+    {
+      "id": "real-019",
+      "category": "factual",
+      "question": "What is AI Productivity Agent?",
+      "ms": 2849,
+      "pass": true,
+      "failures": [],
+      "llm": true,
+      "guardrail": false,
+      "reply": "**AI Productivity Agent** is an advanced agentic backend system that manages calendar scheduling and email triage through natural language instructions. Built with FastAPI, LangGraph, and Google Gemini, it routes requests to specialised sub-agents such as a Contest Agent that handles coding contests and an Email Agent that manages inbox triage. High-stakes actions are staged as pending actions requiring explicit confirmation, and calendar writes use an **asyncio.Lock** to prevent double-booking."
+    },
+    {
+      "id": "real-020",
+      "category": "factual",
+      "question": "What technologies does AI Productivity Agent use?",
+      "ms": 1438,
+      "pass": true,
+      "failures": [],
+      "llm": true,
+      "guardrail": false,
+      "reply": "The **AI Productivity Agent** uses Python, FastAPI, LangChain, LangGraph, SQLModel, SQLite, Google Gemini, asyncio, structlog, Alembic, pytest, Pydantic, aiosqlite, dateparser, and pytest-asyncio."
+    }
+  ]
+}

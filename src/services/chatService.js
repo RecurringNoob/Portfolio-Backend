@@ -223,6 +223,7 @@ export async function chat({
     for (let attempt = 1; attempt <= 2; attempt++) {
       let raw;
       stage(attempt === 1 ? 'writing' : 'revising');
+      const llmStart = Date.now();
       try {
         raw = await llm.generateStream({
           model:       MODELS.PRIMARY,
@@ -247,6 +248,8 @@ export async function chat({
         );
       }
 
+      console.log(`[timing] llm attempt=${attempt} ms=${Date.now() - llmStart}`);
+
       // An empty completion is a failure, not an answer (it used to sail through as "no citation").
       if (!raw || !raw.trim()) {
         if (attempt === 1) continue;
@@ -262,7 +265,9 @@ export async function chat({
       }
 
       stage('checking');
+      const guardStart = Date.now();
       const guard = await runGuardrails(raw, visibleProfile);
+      console.log(`[timing] guardrails ms=${Date.now() - guardStart} violation=${guard.violations[0]?.type ?? 'none'}`);
 
       if (guard.passed) {
         answer = raw;
