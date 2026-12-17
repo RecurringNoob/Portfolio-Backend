@@ -41,6 +41,7 @@ import {
 } from '../prompts.js';
 import { sandboxUserInput } from '../middleware/sanitize.js';
 import { countTokens } from '../utils/text.js';
+import { withRetry, TimeoutError } from '../utils/resilience.js';
 
 // ── Fixed responses (no LLM call) ─────────────────────────────────────────
 
@@ -225,7 +226,8 @@ export async function chat({
       stage(attempt === 1 ? 'writing' : 'revising');
       const llmStart = Date.now();
       try {
-        raw = await llm.generateStream({
+        // A stalled call is abandoned early and tried once more (normal answers take a few seconds).
+        raw = await withRetry(() => llm.generateStream({
           model:       MODELS.PRIMARY,
           prompt:      buildPrompt(correction),
           systemPrompt,
@@ -233,8 +235,8 @@ export async function chat({
           // Upper bound only (answers are 2-4 sentences). Headroom matters: reasoning models can
           // spend part of this budget before writing, which used to cut answers off or empty them.
           maxTokens:   2000,
-          timeoutMs:   25_000,
-        });
+          timeoutMs:   10_000,
+        }), { shouldRetry: (e) => e instanceof TimeoutError });
       } catch (err) {
         if (lastViolation) {
           // The first answer was unusable and the retry failed: fall back rather than error.
