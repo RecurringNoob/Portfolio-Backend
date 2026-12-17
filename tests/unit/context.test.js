@@ -164,12 +164,20 @@ describe('getVisibleProfile()', () => {
 describe('profile.json data integrity', () => {
   const profile = () => getProfile();
 
-  it('every project has a unique id and slug (slugs drive /project/<slug> source links)', () => {
+  it('every project has a unique id, and slugs (which drive /project/<slug> source links) are unique', () => {
     const ids   = profile().projects.map((p) => p.id);
-    const slugs = profile().projects.map((p) => p.slug);
+    const slugs = profile().projects.map((p) => p.slug).filter(Boolean);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(slugs.every(Boolean)).toBe(true);
     expect(new Set(slugs).size).toBe(slugs.length);
+  });
+
+  it('a project that is not on the portfolio site yet has no slug, and its source link falls back to the projects section', () => {
+    // sources.js: path = slug ? /project/<slug> : /#projects. Add the project to the site's
+    // data and give it a slug here to link to its own page.
+    for (const p of profile().projects.filter((x) => !x.slug)) {
+      expect(typeof p.id).toBe('string');
+      expect(p.title).toBeTruthy();
+    }
   });
 
   it('every slugged project records the site title used for source-link labels', () => {

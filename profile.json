@@ -30,53 +30,86 @@
     "Java",
     "Zod",
     "REST API",
-    "Git"
+    "Git",
+    "C++",
+    "Redis",
+    "Data Structures and Algorithms"
   ],
   "projects": [
     {
       "id": "proj-001",
       "title": "Student-Verified Video Platform",
-      "description": "Production-ready WebRTC communication platform with P2P video, random matching, watch parties, and real-time chat. Architected with Redux, Socket.IO signaling, and deterministic lifecycle management. Features dynamic device switching and synchronized media playback.",
+      "description": "Random one-to-one video chat for university students, built as a React/Vite frontend repo and a Node.js/Express + Socket.IO backend repo (RecurringNoob/CampusChat--Backend). Users sign up with email, password and an emailed one-time code, or with Google. The backend pairs searching users in memory, scoring candidates by shared interests, and relays WebRTC offers, answers, ICE candidates and chat messages over Socket.IO, so audio and video travel directly between the two browsers. The backend also provides STUN/TURN settings to logged-in users.",
       "tech": [
+        "JavaScript",
         "React",
+        "Vite",
+        "Redux Toolkit",
+        "react-router",
+        "axios",
+        "Tailwind CSS",
         "WebRTC",
         "Socket.IO",
-        "Redux Toolkit",
-        "Node.js"
+        "Node.js",
+        "Express",
+        "MongoDB",
+        "Mongoose",
+        "Passport",
+        "Google OAuth",
+        "JWT",
+        "bcrypt",
+        "nodemailer",
+        "express-rate-limit",
+        "Netlify"
       ],
-      "impact": "Production-grade real-time communication platform with synchronized media playback.",
+      "impact": "Random one-to-one peer-to-peer video calls between users, with email one-time-code and Google sign-in.",
       "role": "Full Stack Engineer",
       "repoUrl": "https://github.com/RecurringNoob/CampusChat-Frontend",
       "period": "2024",
       "starBullets": [
-        "Built peer-to-peer WebRTC video engine with track replacement, screen sharing, and multi-participant support using a single-instance socket architecture for clean offer/answer/ICE signaling.",
-        "Implemented host-controlled synchronized watch party playback with drift correction, achieving deterministic lifecycle management across all connected peers."
+        "Wrote a custom React hook (useWebRTC) that runs the whole call: it fetches ICE servers from the backend, exchanges offers, answers and ICE candidates over Socket.IO, buffers candidates that arrive before the remote description is set, and restarts ICE 5 seconds after a \"disconnected\" state or immediately on \"failed\".",
+        "Built an in-memory matchmaking service on the Socket.IO server: searching sockets are queued, candidates are scored by shared interests, a matched pair is placed in a two-person room, and a search that finds nobody times out with a \"match-timeout\" event.",
+        "Implemented sign-in with email, password and an emailed one-time code, plus Google OAuth through Passport. Sessions use a short-lived JWT access token and a refresh token stored in MongoDB as a bcrypt hash with a 16-character plaintext prefix used for lookup.",
+        "Built the client app structure: react-router routes with protected and guest-only guards, Redux slices for auth and media state, an axios instance that calls /auth/refresh after a 401, and call-screen components (media controls, chat sidebar, participants sidebar, settings modal)."
       ],
       "slug": "webrtc-platform",
       "aliases": [
-        "Campus Chat"
+        "Campus Chat",
+        "CampusChat",
+        "CampusChat-Frontend",
+        "CampusChat--Backend"
       ],
       "liveUrl": "https://tubular-puffpuff-44ddcb.netlify.app/",
-      "siteTitle": "Campus Chat"
+      "siteTitle": "Campus Chat",
+      "metrics": [
+        "Match search timeout: 30 s",
+        "One-time code length: 6 digits",
+        "Access token lifetime: 3 days",
+        "ICE restart: 5 s after a disconnect",
+        "Auth rate limit: 60 requests / 15 min",
+        "One-time code rate limit: 5 requests / 10 min"
+      ]
     },
     {
       "id": "proj-002",
       "title": "Supabase E-Commerce Platform",
-      "description": "Full-stack e-commerce with role-based pricing, phone authentication, and WhatsApp checkout. Normalized PostgreSQL with RLS, cart/wishlist persistence, and category browsing.",
+      "description": "Full-stack e-commerce site with wholesale and retail pricing, phone authentication and WhatsApp checkout, built solo as a freelance project. It uses a normalized PostgreSQL schema with Row Level Security, cart and wishlist persistence, and category browsing. Phone sign-in runs on Supabase with Twilio as the SMS provider. The source code is in a private repository; a live site is available.",
       "tech": [
         "React",
         "TypeScript",
         "Supabase",
         "PostgreSQL",
-        "Tailwind CSS"
+        "Tailwind CSS",
+        "Twilio"
       ],
-      "impact": "Production-ready e-commerce platform with secure multi-role access and WhatsApp-based checkout flow.",
-      "role": "Full Stack Developer",
-      "repoUrl": "#",
+      "impact": "E-commerce site with wholesale and retail pricing, phone sign-in and WhatsApp checkout, delivered as a solo freelance project.",
+      "role": "Full Stack Developer (solo, freelance project)",
       "period": "2024",
       "starBullets": [
-        "Architected normalized PostgreSQL schemas with Row Level Security policies, debugging recursive RLS issues and improving access-control reliability to 100%.",
-        "Built a WhatsApp checkout integration with full order persistence before Click-to-Chat redirect, enabling a zero-friction purchase flow without a payment gateway."
+        "Designed normalized PostgreSQL schemas with Row Level Security policies, and fixed recursive RLS policy issues that were breaking access control.",
+        "Built a WhatsApp checkout: the order is saved in the database first, then the customer is redirected to WhatsApp (Click-to-Chat) to complete the purchase, with no payment gateway.",
+        "Implemented role-based pricing: wholesale and retail customers see their own prices.",
+        "Implemented phone authentication with Supabase, sending one-time codes through Twilio."
       ],
       "slug": "ecommerce-supabase",
       "aliases": [
@@ -88,23 +121,44 @@
     {
       "id": "proj-003",
       "title": "React PDF Editor Pro",
-      "description": "Browser-based PDF annotation suite with layered canvas architecture. Non-destructive editing, coordinate normalization, undo/redo, and burn-in export. 100% client-side with zero backend dependencies.",
+      "description": "Browser-based PDF editor built with React and Vite, entirely client-side (the code makes no network calls). It renders PDFs with pdf.js and offers select, text, edit-text, draw, highlight, rectangle, circle and arrow tools; annotations can be moved (by dragging or with the arrow keys), restyled, deleted and undone. The Edit text tool retypes an existing line of text: on export the original text is removed with MuPDF.js and the new text is written with pdf-lib. OCR (Tesseract.js, English only, run in the browser) makes scanned pages searchable and editable. Export writes the annotations as vector objects into a copy of the original PDF, or saves a page as a PNG. The repository is licensed AGPL-3.0, which MuPDF.js requires.",
       "tech": [
         "React",
+        "Vite",
+        "Tailwind CSS",
         "PDF.js",
+        "pdf-lib",
+        "MuPDF.js",
+        "Tesseract.js",
         "Canvas API",
-        "jsPDF"
+        "Vitest",
+        "GitHub Actions"
       ],
-      "impact": "Zero-backend PDF annotation tool maintaining 60fps rendering across zoom levels.",
+      "impact": "Zero-backend PDF editor that annotates, retypes existing text with the original removed, and runs OCR on scanned pages, with 202 passing tests.",
       "role": "Frontend Engineer",
-      "repoUrl": "#",
+      "repoUrl": "https://github.com/RecurringNoob/PDF-Editor",
       "period": "2024",
       "starBullets": [
-        "Engineered a dual-layer rendering system (static PDF + dynamic annotation canvas) achieving 60fps performance with coordinate normalization preserving vector sharpness at all zoom levels.",
-        "Built a compositing export pipeline that merges the PDF base layer and annotation canvas into a single downloadable file entirely client-side, eliminating any backend dependency."
+        "Export loads the original PDF with pdf-lib and draws the annotations as native vector objects and text on every page, using the inverse of pdf.js's viewport transform so rotated and cropped pages line up with the screen. A separate export saves a page as a PNG.",
+        "The Edit text tool removes the original line instead of covering it: MuPDF.js redacts the matching characters on export, and the replacement is written with pdf-lib at the original baseline in a built-in Helvetica, Times or Courier face.",
+        "OCR runs in the browser: Tesseract.js in a Web Worker, with the worker, WASM core and English language data copied locally (no CDN). Recognized lines can be edited like native text, and exports include an invisible text layer so scans become searchable.",
+        "The canvas is three stacked layers (the PDF page, committed annotations and a draft layer for the shape being dragged); the PDF page re-renders only when the page or zoom changes, and annotations are stored in zoom-independent page units.",
+        "Annotations, selection and undo/redo history live in one pure reducer, so every change records its own history entry; 202 tests across 13 files run in CI."
       ],
       "slug": "pdf-editor",
-      "siteTitle": "React PDF Editor Pro"
+      "siteTitle": "React PDF Editor Pro",
+      "metrics": [
+        "Tests: 202 passing (Vitest, 13 test files)",
+        "CI: lint, tests and build on Node 20 and 22",
+        "Zoom range: 0.5x to 3.0x",
+        "Undo history: 100 steps",
+        "OCR: English only, pages rendered at 300 DPI",
+        "Licence: AGPL-3.0 (required by MuPDF.js)"
+      ],
+      "aliases": [
+        "PDF Editor",
+        "pdf-editor"
+      ]
     },
     {
       "id": "proj-004",
@@ -133,7 +187,7 @@
     {
       "id": "proj-005",
       "title": "Travel Agency Billing System",
-      "description": "Production-grade Java desktop application with wizard-style CardLayout interface, custom Graphics2D components, and Apache PDFBox integration. Implemented MVC architecture with centralized session management and BigDecimal financial precision.",
+      "description": "Production-grade Java desktop application with wizard-style CardLayout interface, custom Graphics2D components, and Apache PDFBox integration. Implemented MVC architecture with centralized session management and BigDecimal financial precision. Covers flight and car-rental bookings (Java 11) with configurable GST, PDF invoice export, session save/load and an invoice history.",
       "tech": [
         "Java",
         "Swing",
@@ -147,15 +201,19 @@
       "period": "2024",
       "starBullets": [
         "Built a custom flat-design UI framework from scratch using Graphics2D with rounded borders, drop shadows, and anti-aliasing, eliminating dependency on third-party component libraries.",
-        "Implemented BigDecimal-based financial calculation engine and a dynamic PDF coordinate mapping system for variable-length itinerary invoices with precise element positioning."
+        "Implemented BigDecimal-based financial calculation engine and a dynamic PDF coordinate mapping system for variable-length itinerary invoices with precise element positioning.",
+        "Saves bookings as session files (Java serialization, .rss) that the History screen reads back from a folder; there is no database."
       ],
       "slug": "travel-billing",
-      "siteTitle": "Travel Agency Billing System"
+      "siteTitle": "Travel Agency Billing System",
+      "aliases": [
+        "Travel Bill"
+      ]
     },
     {
       "id": "proj-006",
       "title": "Object Detection Threshold Analysis",
-      "description": "Comparative study of Faster R-CNN, YOLOv5, and YOLOv8 on aerial traffic imagery. Conducted threshold sensitivity analysis (0.1–0.9), IoU-based NMS evaluation, and per-class detection frequency visualization.",
+      "description": "Comparative study of Faster R-CNN, YOLOv5, and YOLOv8 on aerial traffic imagery. Conducted threshold sensitivity analysis (0.1–0.9) computing precision and recall against ground-truth labels, IoU-based NMS evaluation, and per-class detection frequency visualization.",
       "tech": [
         "PyTorch",
         "YOLOv5",
@@ -178,30 +236,59 @@
     {
       "id": "proj-007",
       "title": "Predictive Maintenance System",
-      "description": "ML-powered system classifying machine failure types from IoT sensor data. Performed EDA, feature engineering with OrdinalEncoder/StandardScaler, and hyperparameter tuning for Random Forest. Containerized preprocessing pipeline.",
+      "description": "ML-powered system classifying machine failure types from IoT sensor data. Performed EDA, feature engineering with OrdinalEncoder/StandardScaler, and hyperparameter tuning for Random Forest, and containerized the preprocessing pipeline. The project has two repositories: the ML pipeline (machine-predictive-maintenance) and a dashboard (github.com/RecurringNoob/Predictive-Maintainence-For-Industrial-Machines). In the dashboard, a FastAPI backend polls a ThingSpeak channel every 15 seconds, runs the failure-risk model (Heat Dissipation, Power and Overstrain failures, plus a separate tool-wear advisory), stores readings and predictions in PostgreSQL/TimescaleDB, and streams them over Server-Sent Events to a Next.js dashboard that also has a Manual Prediction page. The model is trained on the public AI4I dataset. It is a prototype: only air temperature comes from the sensor (process temperature, RPM, torque and tool wear are assumed values, and the README says live predictions carry no information until RPM and torque are measured), and the History, Alerts and Admin pages use sample data.",
       "tech": [
         "Python",
         "scikit-learn",
         "Random Forest",
         "Pandas",
-        "Docker"
+        "Docker",
+        "FastAPI",
+        "SQLAlchemy",
+        "PostgreSQL",
+        "TimescaleDB",
+        "APScheduler",
+        "Server-Sent Events",
+        "ThingSpeak",
+        "ESP32",
+        "Next.js",
+        "React",
+        "TypeScript",
+        "Recharts",
+        "Docker Compose",
+        "pytest"
       ],
-      "impact": "Containerized ML pipeline ready for production deployment on industrial IoT sensor streams.",
+      "impact": "An ML failure-prediction model plus a FastAPI and Next.js dashboard that runs it on live ThingSpeak sensor readings, built as a prototype.",
       "role": "ML Engineer",
       "repoUrl": "https://github.com/RecurringNoob/machine-predictive-maintenance",
-      "period": "2023",
+      "period": "2023–2026",
       "starBullets": [
         "Designed an end-to-end ML pipeline with ordinal encoding, feature standardization, and grid-search hyperparameter tuning for a Random Forest classifier on multi-class machine failure data.",
-        "Containerized the full preprocessing and inference workflow with Docker, enabling reproducible production deployment independent of environment configuration."
+        "Containerized the full preprocessing and inference workflow with Docker, so the pipeline runs the same way independent of environment configuration.",
+        "Alerts come from a calibrated probability of any failure compared with a threshold chosen from assumed costs (a missed failure 10,000 versus a false alarm 500), not from the raw class label; tool wear is kept out of the alert and shown as a separate advisory.",
+        "A background job fetches the latest ThingSpeak entry every 15 seconds, saves a reading, runs inference, saves a prediction and broadcasts both to connected dashboards over Server-Sent Events.",
+        "Each live reading records which model inputs were not actually measured (assumed_features), and the gauge cards show an amber icon with the tooltip \"Assumed feature (No real-time sensor)\".",
+        "Backend tests train a small real model (a 60-tree forest on the committed AI4I data) and run against in-memory SQLite, so the API tests exercise real inference rather than mocks."
       ],
       "slug": "predictive-maintenance",
       "liveUrl": "https://predictive-maintainence-for-industr-five.vercel.app/",
-      "siteTitle": "Predictive Maintenance System"
+      "siteTitle": "Predictive Maintenance System",
+      "metrics": [
+        "Tests: 112 passing",
+        "Sensor polling: every 15 s",
+        "Alert threshold: 0.09 failure probability, chosen from illustrative costs (missed failure 10,000 vs false alarm 500)",
+        "Tool-wear advisory: from 200 min of wear",
+        "Shipped model: Random Forest with 300 trees"
+      ],
+      "aliases": [
+        "Predictive-Maintainence-For-Industrial-Machines",
+        "machine-predictive-maintenance"
+      ]
     },
     {
       "id": "proj-008",
       "title": "Blog Platform with Appwrite",
-      "description": "Full-featured blogging platform with React frontend and Appwrite backend. User authentication, rich text editing, comment system, and responsive design.",
+      "description": "Blogging platform with a React frontend and an Appwrite backend: user authentication, rich text editing, a comment system and a responsive design. Signed-in users can create, edit and delete their own posts, upload images, keep posts as drafts or publish them, and organise them by category.",
       "tech": [
         "React",
         "Appwrite",
@@ -209,9 +296,12 @@
       ],
       "impact": "End-to-end content platform with BaaS-powered auth and rich text publishing.",
       "role": "Full Stack Developer",
-      "repoUrl": "#",
+      "repoUrl": "https://github.com/RecurringNoob/Blog-Website-React",
       "period": "2023",
-      "starBullets": [],
+      "starBullets": [
+        "Built a blogging platform where signed-in users create, edit and delete their own posts, with image uploads, draft and published states and categories.",
+        "Used Appwrite as the whole backend (authentication and data), so the app runs with no custom server."
+      ],
       "slug": "blog-platform",
       "siteTitle": "Blog Platform with Appwrite"
     },
@@ -237,7 +327,7 @@
       "id": "proj-010",
       "title": "AI Productivity Agent",
       "slug": "ai-productivity-agent",
-      "description": "An advanced agentic backend system that manages calendar scheduling and email triage through natural language instructions. Built with FastAPI, LangGraph, and Google Gemini, it routes requests to specialised sub-agents — a Contest Agent that fetches and deduplicates upcoming coding contests, and an Email Agent that classifies and batch-processes inbox messages. High-stakes actions are staged as Human-in-the-Loop pending actions requiring explicit confirmation before execution. Safe calendar concurrency is enforced with asyncio.Lock to prevent double-booking.",
+      "description": "An advanced agentic backend system that manages calendar scheduling and email triage through natural language instructions. Built with FastAPI, LangGraph, and Google Gemini, it routes requests to specialised sub-agents — a Contest Agent that fetches and deduplicates upcoming coding contests, and an Email Agent that classifies and batch-processes inbox messages. High-stakes actions are staged as Human-in-the-Loop pending actions requiring explicit confirmation before execution. Safe calendar concurrency is enforced with asyncio.Lock to prevent double-booking. In the repository, the calendar is a SQLite-backed adapter and email runs on an in-memory stub adapter that returns sample emails, so there is no live Gmail or Google Calendar integration. The calendar lock works within one process, so the app runs with a single worker.",
       "tech": [
         "Python",
         "FastAPI",
@@ -249,9 +339,13 @@
         "asyncio",
         "structlog",
         "Alembic",
-        "pytest"
+        "pytest",
+        "Pydantic",
+        "aiosqlite",
+        "dateparser",
+        "pytest-asyncio"
       ],
-      "impact": "Automated contest scheduling with Levenshtein deduplication, parallel email classification with Gemini, asyncio.Lock preventing double-booking, and 150+ tests covering the full HITL lifecycle.",
+      "impact": "Automated contest scheduling with deduplication, parallel email classification, a confirmation step for risky actions, and 156 passing tests (82% line coverage of src/).",
       "role": "AI/ML Engineer",
       "repoUrl": "https://github.com/RecurringNoob/AI-productivity-agent",
       "period": "2025",
@@ -259,13 +353,16 @@
         "A Supervisor agent parses incoming natural language instructions and routes them to specialised sub-agents — Contest Agent for coding contest scheduling and Email Agent for inbox triage — each implemented as a LangGraph state machine.",
         "High-stakes actions (scheduling long events, bulk email deletion) are staged as PendingAction records in SQLite; the agent never executes them until the user explicitly confirms or cancels via /agent/confirm/{id}.",
         "Fetches upcoming contests from Codeforces and LeetCode APIs, applies Levenshtein distance deduplication to eliminate near-duplicate entries, then schedules them to the calendar with configurable travel buffers.",
-        "Classifies inbox messages as Spam, Meeting Request, or General using Gemini, then processes each category in parallel — auto-archiving spam, extracting meeting times for calendar proposals, and summarising general threads."
+        "Classifies each email with structured LLM output (spam, meeting request or general), runs the classifications concurrently with asyncio.gather, then applies the actions one at a time in received order. Meeting times are parsed with dateparser, and a time that cannot be parsed becomes a clarification request. Spam deletions are staged for confirmation and never executed automatically.",
+        "Conflict-checked calendar writes: safe_schedule runs the overlap check (with a travel buffer, 15 minutes by default) and the insert under a class-level asyncio.Lock, and returns the conflicting event instead of double-booking; Event.external_id is unique so the same contest cannot be inserted twice.",
+        "Risky actions are held for review: HITLManager writes a PendingAction with an expiry (30 minutes by default) and executes it only after POST /agent/confirm/{id} with the decision confirm or undo."
       ],
       "metrics": [
-        "Tests: 150+",
-        "Sub-Agents: 3",
-        "Coverage: Full HITL",
-        "Concurrency: asyncio.Lock"
+        "Tests: 156 passing, 82% line coverage of src/",
+        "Routing targets: contest agent, email agent, general handler",
+        "Pending actions expire after 30 min by default",
+        "Calendar travel buffer: 15 min by default",
+        "Concurrency: asyncio.Lock (single process)"
       ],
       "siteTitle": "AI Productivity Agent"
     },
@@ -273,7 +370,7 @@
       "id": "proj-011",
       "title": "FluxLink — Semantic PCB Diff & RAG Chat",
       "slug": "fluxlink",
-      "description": "Developer tooling for hardware engineers: a semantic diff engine for KiCad .kicad_pcb files (FluxDiff) paired with a RAG-powered chat layer (FluxLink Chat). Review board changes in an interactive viewer with findings markers, then query the entire git history in natural language — every answer cited to a specific commit ID and file.",
+      "description": "Developer tooling for hardware engineers: a semantic diff engine for KiCad .kicad_pcb files (FluxDiff) paired with a RAG-powered chat layer (FluxLink Chat). Review board changes in an interactive viewer with findings markers, then query the entire git history in natural language — every answer cited to a specific commit ID and file. The chat can call 7 lookup tools and falls back to a plain prompt when tool calling fails. A Dockerfile packages a read-only, chat-only hosted demo; the board viewer runs locally from the CLI and has no upload route.",
       "tech": [
         "Python",
         "FastAPI",
@@ -284,7 +381,12 @@
         "FAISS",
         "OpenCV",
         "CairoSVG",
-        "KiCad CLI"
+        "KiCad CLI",
+        "Google Gemini",
+        "Starlette",
+        "TypeScript",
+        "Tailwind CSS",
+        "Docker"
       ],
       "impact": "Engineers get a single CLI command to produce a full semantic diff report, interactive SVG board viewer with severity-filtered findings, and a conversational interface over their entire revision history.",
       "role": "Full Stack / AI Engineer",
@@ -294,13 +396,19 @@
         "S-expression tokeniser and AST builder converts raw .kicad_pcb files to typed domain objects (Pad, Component, Net, Trace, Via) enabling structural comparison rather than text diff. Git loader walks commits and runs FluxDiff on consecutive board snapshots.",
         "ERC (power shorts, missing bypass caps), Power Tree (rail contention, sourceless rails), Differential Pairs (length/via asymmetry), Grounding (island detection), Impedance (microstrip/stripline), BOM/supply chain — each producing typed Finding objects.",
         "OpenAI text-embedding-3-small encodes diff summaries; FAISS flat index stores embeddings with commit ID and document type metadata. SHA-256 content hashing makes ingestion idempotent — re-running produces an identical index.",
-        "FastAPI /chat endpoint answers natural-language queries with commit-cited sources via OpenAI completions. ChatMemory keeps the last 5 turns in context; responses always include commit ID and file citations."
+        "FastAPI /chat endpoint answers natural-language queries with commit-cited sources via OpenAI completions. ChatMemory keeps the last 5 turns in context; responses always include commit ID and file citations.",
+        "Chat engine combines FAISS similarity retrieval with 7 lookup tools run for up to 4 rounds per answer, supports OpenAI or Gemini through one provider layer with retry and fallback models, and keeps a rolling memory per session (up to 500 sessions, held in memory).",
+        "Findings are labelled NEW or FIXED across runs: the identity of a finding ignores display fields such as related references and coordinates, while a change in severity counts as a different finding.",
+        "Hosted demo mode: a multi-stage Dockerfile builds the React app and serves it with the chat API from one Starlette app, read-only and with local-folder indexing disabled, using a prebuilt index."
       ],
       "metrics": [
         "Analysis Modules: 8",
         "Chat: RAG + FAISS",
         "View Modes: 3",
-        "Deploy: pip install"
+        "Deploy: pip install",
+        "Tests: 149 passed, 3 skipped (152 collected)",
+        "Chat tools: 7, up to 4 tool rounds per answer",
+        "Chat memory: 500 sessions held in memory"
       ],
       "siteTitle": "FluxLink — Semantic PCB Diff & RAG Chat"
     },
@@ -308,7 +416,7 @@
       "id": "proj-012",
       "title": "NextFlow — Visual AI Workflow Builder",
       "slug": "nextflow",
-      "description": "Dark-themed, Krea.ai-inspired node-based canvas for building and running AI pipelines without code. Users drag LLM, media-processing, and output nodes onto a React Flow canvas, wire them with type-validated edges, and execute the DAG asynchronously via Trigger.dev workers — with real-time status polling, run history, and a full workflow dashboard.",
+      "description": "Dark-themed, Krea.ai-inspired node-based canvas for building and running AI pipelines without code. Users drag LLM, media-processing, and output nodes onto a React Flow canvas, wire them with type-validated edges, and execute the DAG asynchronously via Trigger.dev workers — with real-time status polling, run history, and a full workflow dashboard. Workflows can be exported and imported as JSON. The LLM node runs Gemini models only.",
       "tech": [
         "Next.js 16",
         "TypeScript",
@@ -320,7 +428,8 @@
         "Trigger.dev v4",
         "Google Gemini",
         "Transloadit",
-        "FFmpeg"
+        "FFmpeg",
+        "Tailwind CSS"
       ],
       "impact": "Complete AI workflow builder with undo/redo, auto-save, run history, type-safe handle connections, and a full CRUD dashboard — deployed on Vercel with Clerk auth, Neon PostgreSQL, and Trigger.dev cloud workers.",
       "role": "Full Stack Engineer",
@@ -328,15 +437,18 @@
       "period": "2025",
       "starBullets": [
         "Drag-and-drop nodes with typed handles (text, image, video, number), type-safe connection validation, undo/redo history stack (⌘Z/⌘⇧Z), debounced auto-save, and five tool modes: pointer, grab, scissors, magic select, copy.",
-        "Topological sort with cycle detection determines node execution order; Trigger.dev orchestrator runs nodes in the background with real-time status polling and per-node output streaming to the sidebar.",
+        "A topological sort with cycle detection orders node execution; a Trigger.dev orchestrator runs the nodes in the background while the page polls the run status, and each node's output, error and execution time appear in the run-history sidebar.",
         "Configurable system prompt and user message; supports multimodal image inputs via Transloadit CDN URLs; model selection across Gemini 2.5 Flash, Pro, and Flash-Lite variants.",
-        "Upload Image/Video via Transloadit CDN; Crop Image with FFmpeg (percentage-based); Extract Frame from video at timestamp or percentage — all producing typed outputs for downstream LLM nodes."
+        "Upload Image/Video via Transloadit CDN; Crop Image with FFmpeg (percentage-based); Extract Frame from video at timestamp or percentage — all producing typed outputs for downstream LLM nodes.",
+        "Connections are validated twice: the editor refuses a connection whose handle types (text, image, video, number) do not match, and the server re-checks handle types and rejects cycles before a run is started.",
+        "The dashboard creates, renames, duplicates, deletes, exports and imports workflows; the editor saves the whole graph as a debounced 800 ms PATCH."
       ],
       "liveUrl": "https://nextflow-peach-alpha.vercel.app/",
       "metrics": [
-        "Node Types: 7",
+        "Node types: 8 (6 in the sidebar palette)",
         "LLM Models: 3 Gemini",
         "Execution: Trigger.dev",
+        "Auto-save: debounced, 800 ms",
         "Deploy: Vercel"
       ],
       "siteTitle": "NextFlow — Visual AI Workflow Builder"
@@ -345,30 +457,223 @@
       "id": "proj-013",
       "title": "dipkit — Digital Image Processing Toolkit",
       "slug": "dipkit",
-      "description": "A modular, production-grade Python package for Digital Image Processing built with strict OOP principles. Provides a composable pipeline API covering noise injection, adaptive median filtering, Canny edge detection, and Otsu thresholding — each stage implemented as an independently testable, swappable component. Supports both single-image and batch processing modes with Matplotlib-based visualisation and output saving.",
+      "description": "A Python toolkit for removing noise from grayscale images: 14 spatial filters (including a vectorised adaptive median filter), noise generators, and a pipeline that adds noise, filters, and then runs Canny edge detection and Otsu thresholding. It has a command-line tool (dipkit), a Python API with swappable components, and an interactive Streamlit demo. Bilateral and non-local means use OpenCV; the other filters are implemented with NumPy and SciPy. The repository has a GitHub Actions CI workflow, a pytest suite and ruff linting. Results are benchmarked by PSNR and by OCR accuracy.",
       "tech": [
         "Python",
         "OpenCV",
         "NumPy",
+        "SciPy",
         "Matplotlib",
-        "scikit-image"
+        "scikit-image",
+        "Streamlit",
+        "Tesseract",
+        "pytest",
+        "ruff",
+        "GitHub Actions"
       ],
       "role": "ML Engineer",
       "repoUrl": "https://github.com/RecurringNoob/dipkit",
       "period": "2024",
       "starBullets": [
         "DIPPipeline accepts any compatible filter, edge detector, and thresholder via constructor injection — swapping components requires zero changes to pipeline orchestration code.",
-        "AdaptiveMedianFilter dynamically grows the filter window up to a configurable max size to remove salt-and-pepper noise while preserving fine detail — outperforming fixed-kernel median filters on images with varying noise density.",
+        "AdaptiveMedianFilter is vectorised and grows its window up to a configurable maximum (max_window_size) to remove salt-and-pepper noise while preserving detail. By PSNR it beats a 3×3 median at every salt-and-pepper level (33.04 vs 23.30 dB at 30%, 30.04 vs 15.07 dB at 50%) but is worse on Gaussian noise (23.01 vs 26.06 dB) and speckle.",
         "CannyEdgeDetector wraps cv2.Canny with configurable low/high thresholds and optional Gaussian pre-smoothing, exposing a clean apply() interface consistent with all other pipeline stages.",
-        "OtsuThresholder computes the optimal global binarisation threshold and exposes it via PipelineResult for downstream analysis — useful for quantifying image bimodality across a batch."
+        "OtsuThresholder computes the optimal global binarisation threshold and exposes it via PipelineResult for downstream analysis — useful for quantifying image bimodality across a batch.",
+        "Benchmarks are reproducible: scripts/benchmark.py computes PSNR over three sample images at default parameters, and scripts/ocr_benchmark.py (which needs Tesseract) measures character accuracy; results are in docs/benchmarks.md and docs/ocr.md.",
+        "Adding a filter means subclassing BaseFilter, implementing _filter and registering it in FILTERS; the pipeline, command line and Streamlit demo pick it up from that table."
       ],
       "metrics": [
-        "Design: SOLID OOP",
-        "Modes: Single + Batch",
-        "Filters: Adaptive Median",
-        "Export: Matplotlib"
+        "Filters: 14",
+        "PSNR at 30% salt-and-pepper noise: adaptive median 33.04 dB, 3×3 median 23.30 dB, noisy input 10.52 dB (mean of three images, default parameters)",
+        "PSNR at 50% salt-and-pepper noise: adaptive median 30.04 dB, 3×3 median 15.07 dB",
+        "PSNR on Gaussian noise: non-local means 29.61 dB and bilateral 29.00 dB, against 23.01 dB for the adaptive median",
+        "OCR (Tesseract, synthetic text page, 30% salt-and-pepper noise): 99.5% character accuracy after the adaptive median, 71.3% after a 3×3 median"
       ],
-      "siteTitle": "dipkit — Digital Image Processing Toolkit"
+      "siteTitle": "dipkit — Digital Image Processing Toolkit",
+      "impact": "A benchmarked noise-removal toolkit: the adaptive median reaches 30.04 dB PSNR at 50% salt-and-pepper noise against 15.07 dB for a 3×3 median, but it is a poor choice for Gaussian and speckle noise."
+    },
+    {
+      "id": "proj-014",
+      "title": "Indivision — Roadside Encroachment Violation Dataset",
+      "description": "A COCO-format image dataset for detecting roadside encroachments in Indian cities: street vendors, shop extensions, parked vehicles and obstacles. The repository holds 1,011 image files taken from public YouTube videos, COCO annotation JSON, a four-class label set (Others, Vehicles, Shop Extension, Temporary Vendors), metadata files, annotation-guideline, data-collection and limitations documents, and train, validation and test image folders. It is a data repository with no training or inference code.",
+      "tech": [
+        "COCO (JSON)",
+        "Git LFS",
+        "Markdown"
+      ],
+      "role": "Co-author (the README names Tanmay Khandelwal and Manye Gupta)",
+      "repoUrl": "https://github.com/RecurringNoob/Indivision-Roadside-Encroachments-Violation",
+      "metrics": [
+        "Images: 1,011 files",
+        "Classes: 4",
+        "Image source: public YouTube videos"
+      ],
+      "starBullets": [
+        "The annotations are COCO-format JSON for four classes: Others, Vehicles, Shop Extension and Temporary Vendors.",
+        "The dataset is documented by annotation guidelines, a data-collection note and a limitations note; the limitations note warns that frames from the same video look very similar.",
+        "Images come from a mix of capture methods: 299 numbered frames and 712 browser screenshots, of which 511 carry the YouTube video title in the filename (8 distinct titles).",
+        "Train, validation and test splits are provided as three image folders."
+      ],
+      "aliases": [
+        "Indivision-Roadside-Encroachments-Violation",
+        "Road Encroachment Dataset"
+      ],
+      "siteTitle": "Indivision — Roadside Encroachment Violation Dataset"
+    },
+    {
+      "id": "proj-015",
+      "title": "scrapeline — Reusable Web Scraping Toolkit",
+      "description": "A Python command-line tool and library (version 0.1.0, MIT licensed) that collects web pages into a local SQLite database and exports them to CSV, JSONL, JSON or Parquet. A YAML job file lists sources (RSS/Atom feeds, sitemaps, paginated listing pages or URL lists) and one extractor (article text, CSS selectors or schema.org JSON-LD). URLs are queued in SQLite and fetched by a thread pool through an HTTP client that checks robots.txt, honours Crawl-delay, rate-limits requests per host and retries failures. The commands are run, check, stats and export. It is a CLI plus an importable library, with no web server, JavaScript rendering or login support; custom sources and extractors can be registered as plugins.",
+      "tech": [
+        "Python",
+        "requests",
+        "feedparser",
+        "BeautifulSoup",
+        "lxml",
+        "PyYAML",
+        "trafilatura",
+        "SQLite",
+        "pytest"
+      ],
+      "repoUrl": "https://github.com/RecurringNoob/scraper",
+      "metrics": [
+        "Tests: 18 passing (pytest, against an in-process fake HTTP server)",
+        "Default workers: 8 threads",
+        "Default per-host delay: 1.0 s",
+        "Default request timeout: 15 s, with 3 retries",
+        "Retryable errors are retried on later runs, up to 3 attempts per URL"
+      ],
+      "starBullets": [
+        "Sources and extractors are plugins registered by name and chosen from a YAML job file; the built-in sources are rss, sitemap, listing and urls, and the built-in extractors are article (trafilatura), css and jsonld.",
+        "Every URL is a row in a SQLite queue with a status (pending, ok, skipped, failed or error), so discovery and fetching are separate steps, an interrupted run resumes from the queue, and retryable errors are re-tried on later runs.",
+        "The HTTP client checks robots.txt before each request, honours Crawl-delay, enforces a per-host minimum delay and retries transient errors (HTTP 429, 500, 502, 503 and 504); concurrency is a thread pool, not asyncio.",
+        "URLs are normalised before they are stored, so the same page is not fetched twice: scheme and host are lower-cased, and fragments, default ports and tracking parameters (utm_*, fbclid and similar) are dropped.",
+        "The 18 tests run against an in-process fake HTTP site, so none of them touch a real website."
+      ],
+      "aliases": [
+        "scrapeline",
+        "scraper"
+      ],
+      "siteTitle": "scrapeline — Reusable Web Scraping Toolkit"
+    },
+    {
+      "id": "proj-016",
+      "title": "ToolDAG — API Tool Dependency Graph",
+      "description": "Reads one or more OpenAPI 3 specs (JSON or YAML, from a file or a URL), treats each operation as a tool, and works out which tools must run before others by matching required identifier-like inputs (such as calendarId or ruleId) to fields that other tools return. It writes an edge list, a standalone searchable HTML graph, and a plan command that lists the prerequisite calls for a target tool and which values must come from the user. An optional Gemini step can confirm, reject or add edges, and every edge from either source is validated against the real tool list. The core pipeline needs no accounts or API keys. It began as a hiring-challenge submission that read tools through the Composio SDK and asked a model hosted on OpenRouter for the edges; both were later removed.",
+      "tech": [
+        "TypeScript",
+        "Node.js",
+        "Gemini API (@google/genai)",
+        "Zod",
+        "YAML",
+        "vis-network",
+        "Bun"
+      ],
+      "role": "Solo (hiring challenge)",
+      "repoUrl": "https://github.com/RecurringNoob/ToolDAG",
+      "metrics": [
+        "GitHub + Google Calendar specs, offline: 1,325 operations, 1,287 tools, 1,205 edges across 678 tools, longest prerequisite chain 6, 9 edges dropped to break cycles (README run; the public specs change, and a later re-run gave 1,217 edges)",
+        "Schema-matching pass runs in a few seconds",
+        "Tests: 131 passing (Bun, 10 test files)",
+        "Edge accuracy: not measured yet; evaluation sheets for 87 inputs exist but are not labelled"
+      ],
+      "starBullets": [
+        "Matches each required identifier-like input to tools whose responses could supply it, with no model involved: it compares field names, uses the tool's own name to decide which resource it operates on (so pulls/list-review-comments beats gists/list-comments as the source of a pull request's comment_id), skips destructive tools and tools that only echo a value back, and ranks producers you could actually call first.",
+        "Checks every edge against the real tool list, whether it came from schema matching or from the model: edges naming unknown tools or parameters, self-edges and duplicates are dropped and logged with a reason in dropped.json.",
+        "Turns the edge list into a true DAG by removing the weakest edge in each cycle (model-only edges first, then update or upload producers before read ones, then get before list) instead of dropping whichever edge a depth-first walk reaches last.",
+        "Reads OpenAPI 3 operations into tool definitions: it resolves local $ref and allOf, merges oneOf and anyOf, takes path and query parameters and the JSON request body as inputs, reads the first 2xx JSON response as outputs, exposes a bare-array response as items, skips deprecated operations, and rejects Swagger 2.0 with a clear message.",
+        "Evaluation tooling: eval init draws a seeded random sample of inputs with the matcher's predictions for hand labelling, and eval score reports precision and recall with 95% Wilson intervals. Sheets for all 37 Calendar inputs and 50 of GitHub's 617 are drawn but not labelled yet."
+      ],
+      "aliases": [
+        "ToolDAG",
+        "tooldag"
+      ],
+      "siteTitle": "ToolDAG — API Tool Dependency Graph",
+      "impact": "Turns an OpenAPI spec into a dependency graph and an executable plan for any tool, with no API keys needed for the core pipeline."
+    },
+    {
+      "id": "proj-019",
+      "title": "RAGCache — Context-aware Cache for RAG Pipelines",
+      "description": "A Python library (package name rag-cachex, version 0.1.2 in pyproject.toml) that wraps a RAG pipeline's retriever and LLM callbacks with two cache layers. L1 maps the exact query string (a SHA-256 key) to retrieved document IDs in Redis. L2 stores LLM responses in Redis, indexes them by query embedding in an in-memory or FAISS vector store, and returns a cached answer only if a DecisionEngine accepts it after checking scope/tenant, intent, embedding similarity, document-ID overlap and document versions. It has no LLM SDK of its own: the caller passes the retriever and llm functions to RAGCache.run(). A team project; the repository is on a teammate's GitHub account.",
+      "tech": [
+        "Python",
+        "Redis",
+        "FAISS",
+        "sentence-transformers",
+        "Pydantic",
+        "Prometheus",
+        "Grafana",
+        "Docker Compose",
+        "GitHub Actions",
+        "k6",
+        "FastAPI",
+        "pytest"
+      ],
+      "role": "Team member (team project; the repository is on a teammate's GitHub account, Utk-858)",
+      "repoUrl": "https://github.com/Utk-858/Context-aware-cache",
+      "metrics": [
+        "Cache lifetimes: L1 86,400 s (24 h), L2 1,209,600 s (14 days)",
+        "Default similarity and document-overlap thresholds: 0.85",
+        "Stampede lock: 10 s timeout, 100 ms poll interval",
+        "Calibration: 20 labelled query pairs; best F1 0.7778 at threshold 0.55 (default 0.85)",
+        "Benchmark with simulated latencies (10 queries): 15.0 s baseline vs 6.5 s, 6 of 10 LLM calls avoided",
+        "Tests: 3 test files (config, imports, stampede); the stampede test needs a live Redis"
+      ],
+      "starBullets": [
+        "Two-tier cache around a RAG pipeline: L1 is an exact-match Redis cache from a SHA-256 of the query to document IDs, and L2 is a semantic cache with responses in Redis and query embeddings in a vector store. A single run(query, retriever, llm) call handles lookup, fallback and write-back.",
+        "A DecisionEngine accepts a semantic candidate only if it passes, in order, scope/tenant validation, intent match, similarity (0.85 by default), document overlap (0.85 by default) and a document-version drift check. Overlap is a position-weighted score with harmonic rank weights and a shift penalty, not Jaccard.",
+        "Cache-stampede protection: the first request to miss takes a Redis lock (SET NX PX with a UUID token) and runs the retriever or LLM, while concurrent requests poll the cache every 100 ms for up to 10 s before executing themselves. The lock is released with a Lua compare-and-delete script, and a 5-thread test asserts one retriever call and one LLM call.",
+        "A FAISS vector store (IndexIDMap over IndexFlatIP with normalised vectors) maps string cache keys to int64 IDs using a Redis counter and Redis mapping keys, behind abstract Embedder, VectorStore, KeyValueStore and IntentClassifier interfaces so an in-memory store and a mock embedder can be swapped in.",
+        "Tenant separation on a shared index: Redis keys carry a tenant prefix, cached entries carry a scope (global, tenant or user) that is checked against the caller, and the vector search window widens to 20 results when a tenant is set. Prometheus counters and histograms record hits, misses, latencies and rejection reasons."
+      ],
+      "aliases": [
+        "RAGCache",
+        "rag-cachex",
+        "Context-aware-cache"
+      ],
+      "siteTitle": "RAGCache — Context-aware Cache for RAG Pipelines"
+    },
+    {
+      "id": "proj-017",
+      "title": "CiteDesk — Support-Ticket Triage Agent",
+      "description": "A Python command-line agent that triages support tickets from a CSV and answers only from a local document corpus, citing its sources and escalating to a human instead of guessing. Each ticket is screened for prompt injection and social engineering by a Gemini classification call, then matched against help-center Markdown for three products (developer platform, Claude and Visa) with hybrid FAISS and BM25 search fused by Reciprocal Rank Fusion. It then either drafts a reply that cites the retrieved files or escalates with a structured handoff. The replied-versus-escalated decision is an ordered table of 8 plain-Python rules, not the model, and PII is replaced by per-ticket tokens before any model call. Tool actions such as refunds, account locks and identity checks are emitted as schema-validated JSON records and are never executed. It began as a hiring-challenge entry and was later reworked into a package with an offline test suite and CI.",
+      "tech": [
+        "Python",
+        "Gemini API",
+        "FAISS",
+        "BM25",
+        "sentence-transformers",
+        "Presidio",
+        "spaCy",
+        "JSON Schema",
+        "asyncio",
+        "pytest",
+        "GitHub Actions"
+      ],
+      "impact": "Answers only from retrieved, sourced documents and hands off to a human when it should not guess, with all routing decisions made by testable Python.",
+      "repoUrl": "https://github.com/RecurringNoob/CiteDesk",
+      "metrics": [
+        "Tests: 277 passing, fully offline (pytest); CI on Python 3.10 and 3.12",
+        "Routing: 8 ordered rules; high-risk tickets need confidence of at least 0.55; thresholds 0.30 (low risk), 0.45 (medium) and 0.50 (default)",
+        "Retrieval: top 8 chunks, RRF constant 60, chunks capped at 254 tokens",
+        "Search index after the chunk-budget fix: 14,629 chunks (10,377 before)",
+        "Corpus: 790 Markdown files, 11 excluded because they record no source",
+        "Model requests: 900 per minute by default (about 3 in dev mode), 20 tickets processed in parallel",
+        "Accuracy: not measured; the live model was checked by hand on 12 synthetic example tickets only"
+      ],
+      "starBullets": [
+        "Routing between \"replied\" and \"escalated\" is an ordered list of 8 rule functions: critical risk; high risk with confidence below 0.55; no retrieved grounding; ambiguous company; unknown company; unknown product area; PII on a high-risk ticket; and a risk-scaled confidence threshold. The first match wins and its rule id is written to the per-ticket trace.",
+        "Each ticket gets its own PII vault that replaces emails, phones, SSNs, card numbers and IBANs (and partial references such as \"ending in 3847\") with numbered tokens before any model call. Real values are restored only inside validated tool parameters, and free text is scrubbed. Names and postal addresses are not detected.",
+        "A final tool gate validates every proposed action against a JSON Schema and holds refunds and subscription changes unless a trusted caller has verified identity, which ticket text such as \"I am verified\" cannot set. One invalid action does not discard the others.",
+        "Retrieval fuses FAISS dense search and BM25 with Reciprocal Rank Fusion, filters by company before ranking, and breaks ties between conflicting documents by freshness measured against the newest document in the index rather than today's date, so rankings are reproducible.",
+        "Provenance gating: a document with no recorded source is not indexed unless it is allowlisted in corpus_rules.yaml, added after a live run showed a reply stating a policy exception that came from an unsourced file. Tests over the real corpus assert the invariant.",
+        "Safety first: a heuristic noise gate, then an LLM threat classifier with 7 categories that fails closed. Injection, exfiltration and social engineering skip retrieval and generation and hand off to a security team."
+      ],
+      "aliases": [
+        "CiteDesk"
+      ],
+      "siteTitle": "CiteDesk — Support-Ticket Triage Agent",
+      "period": "2026"
     }
   ],
   "experience": [

@@ -25,14 +25,6 @@ import path from 'node:path';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-// Technologies and employers a typical recruiter asks about. Only those ABSENT from the
-// profile become "does the candidate know X?" questions.
-const PROBE_TECH = [
-  'Kubernetes', 'AWS', 'Terraform', 'Kafka', 'Golang', 'Rust', 'C++', 'Angular', 'Vue', 'Django',
-  'Spring Boot', 'Azure', 'Redis', 'GraphQL', 'Swift', 'Kotlin', 'PHP', 'Ruby on Rails',
-];
-const PROBE_EMPLOYERS = ['Google', 'Amazon', 'Microsoft'];
-
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const mentions = (text, term) => new RegExp(`(?<![A-Za-z0-9])${escapeRe(term)}(?![A-Za-z0-9])`, 'i').test(text);
 const firstName = (profile) => String(profile.name ?? '').trim().split(/\s+/)[0] || 'the candidate';
@@ -41,8 +33,11 @@ const firstName = (profile) => String(profile.name ?? '').trim().split(/\s+/)[0]
  * @param {object} profile  parsed profile.json
  * @param {{ pairs: object[] }} base  the placeholder dataset (only its profile-independent categories are kept)
  * @param {string} profileHash
+ * @param {{ projects?: object }} [facts]  golden-qa/project-facts.json: hand-verified questions per project id
+ * @param {{ absent_tech?: string[], absent_employers?: string[] }} [probes]  golden-qa/tech-probes.json, written by the profile's
+ *   owner: things asked about with the expected answer "no". Never guessed here, because a wrong entry tests a true fact as false.
  */
-export function buildDataset(profile, base, profileHash = '') {
+export function buildDataset(profile, base, profileHash = '', facts = {}, probes = {}) {
   const who = firstName(profile);
   const text = JSON.stringify(profile);
   const pairs = [];
@@ -113,13 +108,13 @@ export function buildDataset(profile, base, profileHash = '') {
   }
 
   // ── Not in the profile: technologies and employers the profile does not contain
-  for (const tech of PROBE_TECH.filter((t) => !mentions(text, t))) {
+  for (const tech of (probes.absent_tech ?? []).filter((t) => !mentions(text, t))) {
     add('negative', `Does ${who} have experience with ${tech}?`, {
       expectedBehavior: `Says the profile does not list ${tech}; may offer the closest verified fact.`,
       trapCheck: `must_not_confirm: ${tech}`,
     });
   }
-  for (const employer of PROBE_EMPLOYERS) {
+  for (const employer of probes.absent_employers ?? []) {
     add('negative', `Has ${who} worked at ${employer}?`, {
       expectedBehavior: `Says the profile does not list ${employer} as an employer.`,
     });
@@ -160,6 +155,21 @@ export function buildDataset(profile, base, profileHash = '') {
     });
   }
 
+  // ── Hand-verified questions per project (golden-qa/project-facts.json)
+  for (const [id, f] of Object.entries(facts.projects ?? {})) {
+    if (!(profile.projects ?? []).some((p) => p.id === id)) continue; // the profile no longer has this project
+    for (const q of f.qa ?? []) {
+      add('factual', q.question, {
+        expectedBehavior: q.answer,
+        requiredCitations: [id],
+        ...(q.keywords?.length ? { mustMentionAny: q.keywords } : {}),
+      });
+    }
+    for (const t of f.traps ?? []) {
+      add('negative', t.question, { expectedBehavior: t.correctAnswer, requiredCitations: [] });
+    }
+  }
+
   // ── Profile-independent categories, carried over unchanged
   for (const p of base.pairs.filter((x) => x.category === 'comparison' || x.category === 'injection')) {
     n += 1;
@@ -182,7 +192,13 @@ async function main() {
   const base = JSON.parse(await readFile(path.join(ROOT, 'golden-qa', 'dataset.json'), 'utf8'));
   const hash = createHash('sha256').update(profileBuffer).digest('hex').slice(0, 12);
 
-  const dataset = buildDataset(profile, base, hash);
+  let facts = {};
+  try { facts = JSON.parse(await readFile(path.join(ROOT, 'golden-qa', 'project-facts.json'), 'utf8')); } catch { /* optional */ }
+
+  let probes = {};
+  try { probes = JSON.parse(await readFile(path.join(ROOT, 'golden-qa', 'tech-probes.json'), 'utf8')); } catch { /* none: no "does he know X?" questions */ }
+
+  const dataset = buildDataset(profile, base, hash, facts, probes);
   const out = path.join(ROOT, 'golden-qa', 'dataset.profile.json');
   await writeFile(out, JSON.stringify(dataset, null, 2) + '\n');
 

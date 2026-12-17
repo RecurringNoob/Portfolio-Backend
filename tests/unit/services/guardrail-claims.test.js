@@ -142,3 +142,63 @@ describe('fallback wording', () => {
     expect(say('django')).toMatch(/list Django as/);
   });
 });
+
+describe('numbers must count the right thing', () => {
+  // The profile holds 500 (a cost), 200 (minutes of wear) and 70 (a model size), so each is
+  // "in the profile" and a context-free check would accept any claim that reuses it.
+  const wide = {
+    ...profile,
+    projects: [
+      ...profile.projects,
+      { id: 'proj-099', title: 'Dashboard', tech: ['Python'], description: 'Alert threshold chosen from costs: a missed failure 10,000 versus a false alarm 500. Tool-wear advisory from 200 min of wear. Uses a Llama 3.1 70B model.' },
+    ],
+  };
+
+  it.each([
+    'He mentored 500 students at the ACM chapter [achievement].',
+    'He managed a 200-person team [achievement].',
+    'The project reduced latency by 70% [proj-099].',
+  ])('is not supported by an unrelated occurrence: %s', async (answer) => {
+    expect((await runGuardrails(answer, wide)).passed).toBe(false);
+  });
+
+  it.each([
+    'He mentored 50+ junior students and managed a 20-person volunteer team [achievement].',
+    'The advisory starts at 200 minutes of wear [proj-099].',
+    'A missed failure is costed at 10,000 and a false alarm at 500 [proj-099].',
+    'It uses a Llama 3.1 70B model [proj-099].',
+    'Tanmay has 5 projects listed [proj-099].',
+  ])('still accepts a number used for the right thing: %s', async (answer) => {
+    expect((await runGuardrails(answer, wide)).violations).toEqual([]);
+  });
+});
+
+describe('evidence must be real, not accidental', () => {
+  const longer = {
+    ...profile,
+    projects: [
+      ...profile.projects,
+      // a project PERIOD is when it was worked on; "draws" contains the letters "aws"
+      { id: 'proj-098', title: 'Editor', period: '2023–2026', tech: ['React'], description: 'An editor that draws annotations onto a copy of the PDF.' },
+    ],
+  };
+
+  it('a project period does not make "three years of experience" true', async () => {
+    expect((await runGuardrails('He has three years of backend experience [exp-001].', longer)).passed).toBe(false);
+  });
+
+  it('education and work ranges still imply durations', async () => {
+    expect((await runGuardrails('The B.Tech program runs for four years [basic_info].', longer)).violations).toEqual([]);
+    expect((await runGuardrails('He interned for six months [exp-001].', longer)).violations).toEqual([]);
+  });
+
+  it('a technology name inside another word is not evidence ("aws" in "draws")', async () => {
+    const r = await runGuardrails('He has used AWS and Terraform to deploy services [skills].', longer);
+    expect(r.passed).toBe(false);
+    expect(r.violations.map((v) => v.value)).toContain('aws');
+  });
+
+  it('a technology the profile really names is still accepted', async () => {
+    expect((await runGuardrails('He has used Docker in the Predictive Maintenance System [proj-007].', longer)).violations).toEqual([]);
+  });
+});

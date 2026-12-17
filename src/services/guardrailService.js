@@ -82,6 +82,13 @@ const WORK_VERB_RE = /\b(?:work|works|worked|working|interned|interning|employed
 const PLACE_AFTER_ROLE_RE = /\b(?:intern|interns|engineer|developer|analyst|manager|lead|architect|consultant|researcher|trainee)\s+at\s+([^\s,.;:!?()]+(?:\s+[^\s,.;:!?()]+){0,3})/gi;
 const PLACE_AFTER_JOIN_RE = /\b(?:joined|hired\s+by|employed\s+by|internship\s+(?:at|with)|job\s+at|position\s+at|role\s+at|placed\s+at)\s+([^\s,.;:!?()]+(?:\s+[^\s,.;:!?()]+){0,3})/gi;
 
+/** True if `term` occurs in `text` as a whole word: "aws" is not found inside "draws". Both lower-case. */
+function containsWord(text, term) {
+  if (!term) return false;
+  const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(?<![a-z0-9])${escaped}(?![a-z0-9])`).test(text);
+}
+
 const orgTokens = (text) => String(text).toLowerCase().split(/[^a-z0-9]+/).filter((t) => t.length > 1 && !GENERIC_ORG_WORDS.has(t));
 
 /** Employers and organisations the profile actually names: companies plus those in achievements. */
@@ -193,19 +200,26 @@ const DURATION_RE = new RegExp(
 
 const durationKey = (n, unit) => `${Number(n)}|${/^(?:y)/i.test(unit) ? 'year' : 'month'}`;
 
-/** Durations the profile states ("6 Months") or implies (2023–2027 is 4 years; 12 months is a year). */
+/**
+ * Durations the profile states ("6 Months") or implies. A year range implies a duration only for
+ * education (2023–2027 is a 4-year degree) and work experience; a project's period ("2023–2026")
+ * is when it was worked on, not how long the candidate has been employed.
+ */
 function knownDurations(profile) {
-  const text = JSON.stringify(profile);
   const known = new Set();
 
-  for (const m of text.matchAll(DURATION_RE)) {
+  for (const m of JSON.stringify(profile).matchAll(DURATION_RE)) {
     const n = NUMBER_WORDS[m[1].toLowerCase()] ?? Number(m[1]);
     known.add(durationKey(n, m[2]));
     if (/^m/i.test(m[2]) && n % 12 === 0) known.add(durationKey(n / 12, 'year'));
   }
-  for (const m of text.matchAll(/\b((?:19|20)\d{2})\s*[\u2013\u2014-]\s*((?:19|20)\d{2})\b/g)) {
-    const span = Number(m[2]) - Number(m[1]);
-    if (span > 0 && span < 15) known.add(durationKey(span, 'year'));
+
+  const ranges = [profile.education?.duration, ...(profile.experience ?? []).map((e) => e.duration)];
+  for (const range of ranges) {
+    for (const m of String(range ?? '').matchAll(/\b((?:19|20)\d{2})\s*[\u2013\u2014-]\s*((?:19|20)\d{2})\b/g)) {
+      const span = Number(m[2]) - Number(m[1]);
+      if (span > 0 && span < 15) known.add(durationKey(span, 'year'));
+    }
   }
   return known;
 }
@@ -264,7 +278,7 @@ export function checkRigidEntities(answer, profile) {
     const inAllowlist = [...allowedCompanies].some(
       (c) => c.includes(orgLower) || orgLower.includes(c),
     );
-    if (!inAllowlist && !profileText.includes(orgLower)) {
+    if (!inAllowlist && !containsWord(profileText, orgLower)) {
       violations.push({ type: 'company', value: org, layer: 1 });
     }
   }
@@ -285,11 +299,12 @@ export function checkRigidEntities(answer, profile) {
     if (profileText.includes(titleLower)) continue; // the profile uses this exact title
 
     const firstWord = titleLower.split(' ')[0];
+    if (FILLER_WORDS.has(firstWord)) continue; // "a Lead", "the Developer": an article is not part of a title
     const inAllowlist = [...allowedTitles].some((t) => t.split(' ')[0] === firstWord);
 
     // A seniority word ("Lead Developer") must come with the exact title; for anything else the
     // first word only has to occur in the profile.
-    const unsupported = SENIORITY_WORDS.has(firstWord) || (!inAllowlist && !profileText.includes(firstWord));
+    const unsupported = SENIORITY_WORDS.has(firstWord) || (!inAllowlist && !containsWord(profileText, firstWord));
     if (unsupported) violations.push({ type: 'title', value: title, layer: 1 });
   }
 
@@ -309,7 +324,7 @@ export function checkRigidEntities(answer, profile) {
       (s) => s.replace(/[.\s-]/g, '').includes(normalized) ||
                normalized.includes(s.replace(/[.\s-]/g, '')),
     );
-    if (!inAllowlist && !profileText.includes(skill)) {
+    if (!inAllowlist && !containsWord(profileText, skill)) {
       violations.push({ type: 'skill', value: skill, layer: 1 });
     }
   }
@@ -400,6 +415,77 @@ function numberSupported(claim, known) {
   return false;
 }
 
+// ── Numbers must count the right thing ───────────────────────────────────
+//
+// "500 students" is not supported just because 500 appears somewhere in the profile (say, as a
+// cost figure). The number has to occur NEAR a word for the thing it counts. Otherwise the claim
+// goes to the verifier instead of passing automatically. The more numbers a profile holds, the
+// more this matters.
+
+const GENERIC_UNITS = new Set([
+  'the', 'and', 'for', 'with', 'from', 'out', 'than', 'more', 'less', 'over', 'under', 'about', 'plus', 'has', 'was',
+  'are', 'were', 'who', 'that', 'this', 'which', 'its', 'his', 'her', 'per', 'but', 'not', 'all', 'any', 'one', 'two',
+]);
+
+/** The word(s) that follow each occurrence of `num` in the answer: "500 students" -> ["students"]. */
+function unitsAfter(answer, num) {
+  const stripped = answer.replace(/\[[^\]]+\]/g, '');
+  const units = new Set();
+  for (const m of stripped.matchAll(/\d+(?:[.,]\d+)*/g)) {
+    if (m[0] !== num) continue;
+    const after = stripped.slice(m.index + m[0].length, m.index + m[0].length + 30);
+    if (/^\s*(?:%|percent\b)/i.test(after)) { units.add('%'); continue; } // "70%": the percent sign is the unit
+    const word = /^\s*\+?[-\s]*([A-Za-z]{3,})/.exec(after)?.[1]?.toLowerCase();
+    if (word && !GENERIC_UNITS.has(word)) units.add(word);
+  }
+  return [...units];
+}
+
+const sameStem = (a, b) => a.length >= 3 && b.length >= 3 && a.slice(0, 3) === b.slice(0, 3);
+
+/**
+ * True if the number literally appears in the profile close to a word like `unit`.
+ * `null` means the number does not literally occur in the profile (a derived count or a rounded
+ * figure), so there is no context to compare.
+ */
+function occursNearUnit(norm, unit, profileText) {
+  let occurred = false;
+  for (const m of profileText.matchAll(/\d+(?:[.,]\d+)*/g)) {
+    if (normalizeNumber(m[0]) !== norm) continue;
+    occurred = true;
+    if (unit === '%') {
+      // "70%" needs "70%" / "70 percent" in the profile, not "70B" or "70 min"
+      if (/^\s*(?:%|percent\b)/i.test(profileText.slice(m.index + m[0].length, m.index + m[0].length + 12))) return true;
+      continue;
+    }
+    const window = profileText.slice(Math.max(0, m.index - 40), m.index + m[0].length + 40).toLowerCase();
+    if ((window.match(/[a-z]{3,}/g) ?? []).some((w) => sameStem(w, unit))) return true;
+  }
+  return occurred ? false : null;
+}
+
+/** A count the model can legitimately derive: "17 projects" for a profile with 17 projects. */
+function isDerivedCount(norm, unit, profileText) {
+  const obj = safeParse(profileText);
+  if (!obj) return false;
+  return ['projects', 'experience', 'achievements', 'skills'].some(
+    (key) => Array.isArray(obj[key]) && String(obj[key].length) === norm && sameStem(key, unit),
+  );
+}
+
+/** True if the claim's number is backed by the profile for the thing it counts. */
+function numberSupportedInContext(num, answer, profileText) {
+  const norm = normalizeNumber(num);
+  const units = unitsAfter(answer, num);
+  if (units.length === 0) return true; // a bare number: nothing to compare with
+
+  return units.some((unit) => {
+    if (isDerivedCount(norm, unit, profileText)) return true;
+    const near = occursNearUnit(norm, unit, profileText);
+    return near === null ? true : near;
+  });
+}
+
 /**
  * @param {string}        answer       - LLM response
  * @param {string}        profileText  - Stringified profile JSON (the FULL text is sent to the verifier)
@@ -411,7 +497,7 @@ export async function checkNumericClaims(answer, profileText, opts = {}) {
 
   const unresolved = extractNumbers(answer)
     .filter((n) => !isLikelyDate(n, answer))
-    .filter((n) => !numberSupported(n, known))
+    .filter((n) => !numberSupported(n, known) || !numberSupportedInContext(n, answer, profileText))
     .slice(0, MAX_NUMERIC_CHECKS);
 
   if (unresolved.length === 0) return { violation: false, value: null, layer: 2 };

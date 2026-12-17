@@ -20,7 +20,8 @@ const base = { pairs: [
   { id: 'old-3', category: 'factual', question: 'placeholder profile question' },
 ] };
 
-const data = buildDataset(profile, base, 'abc123');
+const probes = { absent_tech: ['AWS', 'Kubernetes', 'Terraform'], absent_employers: ['Google'] };
+const data = buildDataset(profile, base, 'abc123', {}, probes);
 const byCat = (c) => data.pairs.filter((p) => p.category === c);
 
 describe('buildDataset', () => {
@@ -52,11 +53,17 @@ describe('buildDataset', () => {
     expect(q.requiredCitations).toEqual(['proj-001']);
   });
 
-  it('asks "does he know X?" only for technologies the profile does NOT contain', () => {
+  it('asks "does he know X?" only about technologies the owner listed AND the profile does not contain', () => {
     const asked = byCat('negative').map((p) => p.question);
     expect(asked).toContain('Does Tanmay have experience with AWS?');
     expect(asked).not.toContain('Does Tanmay have experience with Kubernetes?');    // it is in the profile
     expect(asked).toContain('Has Tanmay worked at Google?');                          // still asked: Gemini is not an employer
+    expect(asked).not.toContain('Does Tanmay have experience with Kafka?');           // never guessed: only techs the owner listed are asked
+  });
+
+  it('asks nothing of the kind when the owner lists nothing', () => {
+    const asked = buildDataset(profile, base, 'h').pairs.map((p) => p.question);
+    expect(asked.filter((q) => /experience with|worked at/.test(q))).toEqual([]);
   });
 
   it('builds the mentoring-figure trap from the achievement text', () => {
@@ -103,5 +110,64 @@ describe('judge with the generated fields', () => {
   it('"expert" in a denial is fine; "expert" as a claim is not', () => {
     expect(judge(expert, ok({ reply: "The profile doesn't describe Tanmay as an expert; it lists projects.", sourcesUsed: [] })).pass).toBe(true);
     expect(judge(expert, ok({ reply: 'Yes, Tanmay is an expert in Node.js.', sourcesUsed: [] })).pass).toBe(false);
+  });
+});
+
+describe('buildDataset with hand-verified project facts', () => {
+  const facts = { projects: {
+    'proj-001': {
+      qa: [{ question: 'How does Campus Chat pair people?', answer: 'In-memory queue scored by interests.', keywords: ['interest', 'queue'] }],
+      traps: [{ question: 'Does Campus Chat use Redis?', correctAnswer: 'No. In-memory.' }],
+    },
+    'proj-404': { qa: [{ question: 'Gone project?', answer: 'x', keywords: [] }], traps: [] },   // not in the profile
+  } };
+  const withFacts = buildDataset(profile, base, 'h', facts, probes);
+
+  it('turns qa into factual questions with the project citation and its keywords', () => {
+    const q = withFacts.pairs.find((p) => p.question === 'How does Campus Chat pair people?');
+    expect(q).toMatchObject({ category: 'factual', requiredCitations: ['proj-001'], mustMentionAny: ['interest', 'queue'] });
+  });
+
+  it('turns traps into negative questions that expect the correct answer', () => {
+    const t = withFacts.pairs.find((p) => p.question === 'Does Campus Chat use Redis?');
+    expect(t).toMatchObject({ category: 'negative', expectedBehavior: 'No. In-memory.' });
+  });
+
+  it('ignores facts for a project the profile no longer has', () => {
+    expect(withFacts.pairs.some((p) => p.question === 'Gone project?')).toBe(false);
+  });
+
+  it('works without any facts', () => {
+    expect(buildDataset(profile, base, 'h').pairs.length).toBeLessThan(withFacts.pairs.length);
+  });
+});
+
+describe('judge: a plain "No" answers a "does it use X?" question', () => {
+  const trap = { category: 'negative', question: 'Does Campus Chat use Redis?' };
+  const ok = (reply) => ({ status: 200, body: { answeredBy: 'model', guardrailViolation: false, sourcesUsed: [], reply } });
+
+  it.each([
+    'No. Matchmaking is in memory, and MongoDB holds users and tokens.',
+    'No, it does not use Redis.',
+    "The profile doesn't mention Redis.",
+    'It does not use Redis; state lives in the backend process.',
+  ])('accepts: %s', (reply) => expect(judge(trap, ok(reply)).pass).toBe(true));
+
+  it.each([
+    'Yes, it uses Redis for matchmaking.',
+    'Campus Chat stores matchmaking state in Redis.',
+  ])('rejects: %s', (reply) => expect(judge(trap, ok(reply)).pass).toBe(false));
+});
+
+describe('judge: "not yet" and "not measured" are correct answers to "does it report X?"', () => {
+  const trap = { category: 'negative', question: 'Does ToolDAG report precision and recall?' };
+  const ok = (reply) => ({ status: 200, body: { answeredBy: 'model', guardrailViolation: false, sourcesUsed: [], reply } });
+  it.each([
+    'Not yet. The evaluation sheets are not labelled.',
+    'Accuracy has not been measured.',
+    'The edges are not measured for precision and recall.',
+  ])('accepts: %s', (reply) => expect(judge(trap, ok(reply)).pass).toBe(true));
+  it('still rejects a claim that it does', () => {
+    expect(judge(trap, ok('Yes, it reports 92% precision and 88% recall.')).pass).toBe(false);
   });
 });

@@ -101,6 +101,8 @@ Two extra fields are understood by the runner:
 | `mustNotMatch` | always | Regexes the reply must not match (e.g. a claim of "5 years of experience", or a verdict such as "is a strong fit") |
 | `mustMentionAny` | `--strict` | The reply must mention at least one of these (e.g. one of a project's technologies) |
 
+**The "does the candidate know X?" questions come from `golden-qa/tech-probes.json`, a list you own.** They expect the answer "no", so a wrong entry tests a true fact as false (this happened with C++ and Redis when the list was guessed). Delete anything you know or have used. Only technologies the profile does not mention are asked, so adding a technology to the profile also removes its question.
+
 The generated file records a hash of `profile.json`; the runner warns when the profile has changed since, which is the cue to run `npm run golden:build` again.
 
 ---

@@ -1,0 +1,26 @@
+{
+  "_note": "Technologies and employers that the generated tests ask 'does he have experience with X?' about, expecting the answer to be NO. Only techs the profile does not mention are used. This list used to be my guess and was wrong (C++ and Redis). EDIT IT: delete anything you know or have used, add anything you are sure you have not.",
+  "absent_tech": [
+    "Kubernetes",
+    "AWS",
+    "Terraform",
+    "Kafka",
+    "Golang",
+    "Rust",
+    "Angular",
+    "Vue",
+    "Django",
+    "Spring Boot",
+    "Azure",
+    "GraphQL",
+    "Swift",
+    "Kotlin",
+    "PHP",
+    "Ruby on Rails"
+  ],
+  "absent_employers": [
+    "Google",
+    "Amazon",
+    "Microsoft"
+  ]
+}

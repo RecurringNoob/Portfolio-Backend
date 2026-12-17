@@ -114,7 +114,7 @@ describe('prompt construction', () => {
     expect(prompt).toContain('FluxLink');
     expect(prompt).toContain('NextFlow');
     expect(prompt).toContain('AI Productivity Agent');
-    expect(prompt).toContain('<aliases>Campus Chat</aliases>');
+    expect(prompt).toMatch(/<aliases>Campus Chat(,|<)/); // the name the site shows comes first
   });
 
   it('system prompt references the same tag the user prompt actually contains', async () => {
