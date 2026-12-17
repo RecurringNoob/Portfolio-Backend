@@ -304,3 +304,12 @@ describe('buildFallback — invalid citations are really stripped', () => {
     expect(out).toBe('x [profile] y');
   });
 });
+
+describe('Markdown emphasis around project names', () => {
+  const profile = { projects: [{ id: 'proj-009', title: 'College Management System', tech: ['React'] }] };
+
+  it('does not read a bolded project name as an unknown company', () => {
+    const { passed } = checkRigidEntities('**College Management System** uses React [proj-009].', profile);
+    expect(passed).toBe(true);
+  });
+});

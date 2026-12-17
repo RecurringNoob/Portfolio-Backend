@@ -252,7 +252,8 @@ export function checkRigidEntities(answer, profile) {
   const profileText = JSON.stringify(profile).toLowerCase();
 
   // Only what the answer CLAIMS is checked: clauses that decline are left out (see checkableText).
-  const claimed = checkableText(answer);
+  // Markdown emphasis is dropped first: "**College Management" was otherwise read as an unknown company.
+  const claimed = checkableText(answer).replace(/\*+/g, '');
 
   // Build allowlists from the profile
   const allowedCompanies = new Set(
