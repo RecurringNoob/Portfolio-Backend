@@ -416,7 +416,7 @@
       "id": "proj-012",
       "title": "NextFlow — Visual AI Workflow Builder",
       "slug": "nextflow",
-      "description": "Dark-themed, Krea.ai-inspired node-based canvas for building and running AI pipelines without code. Users drag LLM, media-processing, and output nodes onto a React Flow canvas, wire them with type-validated edges, and execute the DAG asynchronously via Trigger.dev workers — with real-time status polling, run history, and a full workflow dashboard. Workflows can be exported and imported as JSON. The LLM node runs Gemini models only.",
+      "description": "Dark-themed, Krea.ai-inspired node-based canvas for building and running AI pipelines without code. Users drag LLM, media-processing, and output nodes onto a React Flow canvas, wire them with type-validated edges, and execute the DAG asynchronously via Trigger.dev workers — with real-time status polling, run history, and a full workflow dashboard. Workflows can be exported and imported as JSON. Runs go in dependency waves, with independent nodes running in parallel as Trigger.dev child tasks, and results for LLM, crop and frame nodes are cached in PostgreSQL for 7 days (LLM nodes can opt out). Media goes from the browser straight to Cloudinary using signed upload parameters. The LLM node runs Gemini models only.",
       "tech": [
         "Next.js 16",
         "TypeScript",
@@ -427,9 +427,10 @@
         "Prisma",
         "Trigger.dev v4",
         "Google Gemini",
-        "Transloadit",
+        "Cloudinary",
         "FFmpeg",
-        "Tailwind CSS"
+        "Tailwind CSS",
+        "GitHub Actions"
       ],
       "impact": "Complete AI workflow builder with undo/redo, auto-save, run history, type-safe handle connections, and a full CRUD dashboard — deployed on Vercel with Clerk auth, Neon PostgreSQL, and Trigger.dev cloud workers.",
       "role": "Full Stack Engineer",
@@ -437,11 +438,15 @@
       "period": "2025",
       "starBullets": [
         "Drag-and-drop nodes with typed handles (text, image, video, number), type-safe connection validation, undo/redo history stack (⌘Z/⌘⇧Z), debounced auto-save, and five tool modes: pointer, grab, scissors, magic select, copy.",
-        "A topological sort with cycle detection orders node execution; a Trigger.dev orchestrator runs the nodes in the background while the page polls the run status, and each node's output, error and execution time appear in the run-history sidebar.",
-        "Configurable system prompt and user message; supports multimodal image inputs via Transloadit CDN URLs; model selection across Gemini 2.5 Flash, Pro, and Flash-Lite variants.",
-        "Upload Image/Video via Transloadit CDN; Crop Image with FFmpeg (percentage-based); Extract Frame from video at timestamp or percentage — all producing typed outputs for downstream LLM nodes.",
+        "Runs execute in dependency waves: nodes are grouped with in-degree counting (Kahn's algorithm) and each wave's uncached nodes are started together with Trigger.dev batch.triggerByTaskAndWait. The page polls the run status about once a second, shows each node's output, error and execution time in the run-history sidebar, and an LLM node's text is saved roughly every 700 ms while the model streams.",
+        "Configurable system prompt and user message; supports multimodal image inputs via Cloudinary URLs; model selection across Gemini 2.5 Flash, Pro, and Flash-Lite variants.",
+        "Upload Image/Video straight from the browser to Cloudinary with signed parameters; Crop Image with FFmpeg (percentage-based); Extract Frame from video at timestamp or percentage — all producing typed outputs for downstream LLM nodes.",
         "Connections are validated twice: the editor refuses a connection whose handle types (text, image, video, number) do not match, and the server re-checks handle types and rejects cycles before a run is started.",
-        "The dashboard creates, renames, duplicates, deletes, exports and imports workflows; the editor saves the whole graph as a debounced 800 ms PATCH."
+        "The dashboard creates, renames, duplicates, deletes, exports and imports workflows; the editor saves the whole graph as a debounced 800 ms PATCH.",
+        "Output cache for LLM, crop and frame nodes: a SHA-256 key over a version number, the user, the node type and the sorted parameters, stored in a NodeOutputCache table with a 7-day expiry; LLM nodes have a checkbox to turn reuse off.",
+        "Run and upload limits (5 runs per minute, 100 per day, 30 nodes per run; 10 upload signatures per minute, 100 per day) are counted inside a PostgreSQL transaction that holds a per-user advisory lock, so concurrent requests cannot slip past them.",
+        "Worker-side media fetches accept only HTTPS URLs from the project's own Cloudinary account and refuse redirects, and runs stuck in RUNNING for more than 60 minutes are marked failed.",
+        "Six unit tests cover cycle detection, graph slicing, waves, cache keys, the storage-URL check and template validity, run with the Node test runner through tsx; a GitHub Actions workflow runs the tests and the build."
       ],
       "liveUrl": "https://nextflow-peach-alpha.vercel.app/",
       "metrics": [
@@ -449,7 +454,12 @@
         "LLM Models: 3 Gemini",
         "Execution: Trigger.dev",
         "Auto-save: debounced, 800 ms",
-        "Deploy: Vercel"
+        "Deploy: Vercel",
+        "Run limits per user: 5 per minute, 100 per day, 30 nodes per run",
+        "Upload limits: 10 signed uploads per minute and 100 per day; the browser checks 10 MB for images and 50 MB for videos",
+        "Output cache lifetime: 7 days",
+        "Runs still marked running after 60 minutes are marked failed",
+        "Tests: 6 unit tests; CI runs the tests and the build"
       ],
       "siteTitle": "NextFlow — Visual AI Workflow Builder"
     },
@@ -523,7 +533,7 @@
     {
       "id": "proj-015",
       "title": "scrapeline — Reusable Web Scraping Toolkit",
-      "description": "A Python command-line tool and library (version 0.1.0, MIT licensed) that collects web pages into a local SQLite database and exports them to CSV, JSONL, JSON or Parquet. A YAML job file lists sources (RSS/Atom feeds, sitemaps, paginated listing pages or URL lists) and one extractor (article text, CSS selectors or schema.org JSON-LD). URLs are queued in SQLite and fetched by a thread pool through an HTTP client that checks robots.txt, honours Crawl-delay, rate-limits requests per host and retries failures. The commands are run, check, stats and export. It is a CLI plus an importable library, with no web server, JavaScript rendering or login support; custom sources and extractors can be registered as plugins.",
+      "description": "A Python command-line tool and library (version 0.2.0, MIT licensed) that collects web pages into a local SQLite database and exports them to CSV, JSONL, JSON or Parquet. A YAML job file lists sources (RSS/Atom feeds, sitemaps, paginated listing pages or URL lists) and one extractor (article text, CSS selectors or schema.org JSON-LD). URLs are queued in SQLite and fetched by a thread pool through an HTTP client that checks robots.txt, honours Crawl-delay, rate-limits requests per host and retries failures. The commands are run, check, stats and export. A host that answers 429 or 503 has its delay doubled (up to 16 times), every redirect hop is re-checked against robots.txt, responses are capped at 10 MB, and an optional content hash skips pages whose text duplicates one already stored. It is a CLI plus an importable library, with no web server, JavaScript rendering or login support; custom sources and extractors can be registered as plugins.",
       "tech": [
         "Python",
         "requests",
@@ -533,22 +543,30 @@
         "PyYAML",
         "trafilatura",
         "SQLite",
-        "pytest"
+        "pytest",
+        "ruff",
+        "GitHub Actions"
       ],
       "repoUrl": "https://github.com/RecurringNoob/scraper",
       "metrics": [
-        "Tests: 18 passing (pytest, against an in-process fake HTTP server)",
+        "Tests: 33 passing (pytest, against an in-process fake HTTP server)",
         "Default workers: 8 threads",
-        "Default per-host delay: 1.0 s",
+        "Default per-host delay: 1.0 s; doubled after 429 or 503 responses, up to 16 times",
         "Default request timeout: 15 s, with 3 retries",
-        "Retryable errors are retried on later runs, up to 3 attempts per URL"
+        "Retryable errors are retried on later runs, up to 3 attempts per URL",
+        "Response size cap: 10,000,000 bytes (100,000,000 for gzipped sitemaps)",
+        "robots.txt is cached for 1 hour (1 minute if loading it failed)"
       ],
       "starBullets": [
         "Sources and extractors are plugins registered by name and chosen from a YAML job file; the built-in sources are rss, sitemap, listing and urls, and the built-in extractors are article (trafilatura), css and jsonld.",
         "Every URL is a row in a SQLite queue with a status (pending, ok, skipped, failed or error), so discovery and fetching are separate steps, an interrupted run resumes from the queue, and retryable errors are re-tried on later runs.",
-        "The HTTP client checks robots.txt before each request, honours Crawl-delay, enforces a per-host minimum delay and retries transient errors (HTTP 429, 500, 502, 503 and 504); concurrency is a thread pool, not asyncio.",
+        "The HTTP client checks robots.txt before each request, honours Crawl-delay, enforces a per-host minimum delay and retries transient errors (HTTP 429, 500, 502, 503 and 504). It matches rules against a bot token derived from the User-Agent, because Python's robotparser reduces \"Mozilla/5.0 (compatible; Bot/1.0)\" to \"Mozilla\", and it follows redirects itself so each hop gets its own robots check and rate-limit slot; concurrency is a thread pool, not asyncio.",
         "URLs are normalised before they are stored, so the same page is not fetched twice: scheme and host are lower-cased, and fragments, default ports and tracking parameters (utm_*, fbclid and similar) are dropped.",
-        "The 18 tests run against an in-process fake HTTP site, so none of them touch a real website."
+        "The 33 tests run against an in-process fake HTTP site, so none of them touch a real website.",
+        "The per-host throttle is shared across threads: it reserves time slots under a lock without sleeping while holding it, doubles a host's delay after 429 or 503 (up to 16 times) and decays it after healthy responses, and a cancel event wakes sleeping workers on Ctrl-C. The CLI then exits with code 130 and saves results that had already finished.",
+        "ETag and Last-Modified validators are saved only after a feed has been fully consumed, so an interrupted run does not skip unprocessed items on the next 304 response; --refresh bypasses the cache.",
+        "Duplicates are handled at two levels: URL normalisation, and an optional SHA-1 content hash of a configured field (dedupe_field) that skips pages whose text matches one already stored. A migration upgrades databases created by version 0.1.0.",
+        "A CHANGELOG and a GitHub Actions workflow that targets Python 3.9 to 3.13 run pytest and ruff."
       ],
       "aliases": [
         "scrapeline",

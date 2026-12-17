@@ -233,11 +233,31 @@
         },
         {
           "question": "How is scrapeline tested?",
-          "answer": "18 pytest tests run against an in-process fake HTTP server, so none of them call real websites.",
+          "answer": "33 pytest tests run against an in-process fake HTTP server, so none of them call real websites.",
           "keywords": [
-            "18",
+            "33",
             "pytest",
             "fake"
+          ]
+        },
+        {
+          "question": "How does scrapeline handle duplicate pages?",
+          "answer": "URLs are normalised (tracking parameters, fragments and default ports removed) and used as the key. Optionally, a content hash of a chosen field skips pages whose text matches one already stored; this is off by default.",
+          "keywords": [
+            "normalis",
+            "hash",
+            "dedupe",
+            "duplicate"
+          ]
+        },
+        {
+          "question": "What did scrapeline fix about robots.txt handling?",
+          "answer": "Python's robotparser reduced the whole User-Agent to \"Mozilla\", so rules for the bot's own name were ignored. It now derives a bot token from the User-Agent and matches rules against that.",
+          "keywords": [
+            "Mozilla",
+            "robotparser",
+            "User-Agent",
+            "token"
           ]
         }
       ],
@@ -253,10 +273,6 @@
         {
           "question": "Does scrapeline use Redis or Postgres for its queue?",
           "correctAnswer": "No. The queue and results live in a local SQLite file."
-        },
-        {
-          "question": "Does scrapeline have CI?",
-          "correctAnswer": "No. The repository has no CI workflow."
         },
         {
           "question": "Can scrapeline log in to sites or handle authenticated scraping?",
@@ -624,13 +640,41 @@
       "qa": [
         {
           "question": "How does NextFlow execute a workflow?",
-          "answer": "A Trigger.dev orchestrator task runs the nodes in dependency order in the background, and the page polls the run status and shows each node's output in the run history.",
+          "answer": "A Trigger.dev orchestrator groups nodes into dependency waves and starts each wave's uncached nodes in parallel as child tasks; the page polls the run status and shows each node's output in the run history.",
           "keywords": [
             "Trigger.dev",
+            "wave",
             "dependency",
-            "topolog",
-            "background",
+            "parallel",
             "poll"
+          ]
+        },
+        {
+          "question": "Does NextFlow cache results?",
+          "answer": "Yes, for LLM, crop and frame nodes. Results are stored in a PostgreSQL table keyed by a hash of user, node type and parameters, and expire after 7 days; LLM nodes can opt out.",
+          "keywords": [
+            "7 days",
+            "cache",
+            "PostgreSQL",
+            "hash"
+          ]
+        },
+        {
+          "question": "What limits does NextFlow put on usage?",
+          "answer": "Per user: 5 runs per minute, 100 per day and 30 nodes per run, plus 10 upload signatures per minute and 100 per day.",
+          "keywords": [
+            "5 runs",
+            "100",
+            "30 nodes",
+            "10"
+          ]
+        },
+        {
+          "question": "How does NextFlow handle uploads?",
+          "answer": "The browser asks the server for signed parameters and uploads straight to Cloudinary; the signing endpoint is rate limited and the worker only fetches HTTPS URLs from the project's own Cloudinary account.",
+          "keywords": [
+            "Cloudinary",
+            "signed"
           ]
         },
         {
@@ -642,21 +686,13 @@
           ]
         },
         {
-          "question": "How does NextFlow save a workflow?",
-          "answer": "The editor auto-saves the whole graph with a debounced PATCH (800 ms); workflows can also be exported and imported as JSON from the dashboard.",
+          "question": "How is NextFlow tested?",
+          "answer": "Six unit tests (cycle detection, graph slicing, waves, cache keys, the storage-URL check and templates), run with the Node test runner; CI runs the tests and the build. There are no integration or end-to-end tests.",
           "keywords": [
-            "auto-save",
-            "debounce",
-            "800",
-            "export"
-          ]
-        },
-        {
-          "question": "Which AI models does the NextFlow LLM node use?",
-          "answer": "Gemini 2.5 Flash, Gemini 2.5 Pro and Gemini 2.5 Flash-Lite through the Gemini API.",
-          "keywords": [
-            "Gemini",
-            "2.5"
+            "6",
+            "six",
+            "unit",
+            "CI"
           ]
         }
       ],
@@ -666,24 +702,24 @@
           "correctAnswer": "No. Only Gemini is implemented, although the LLM node's sidebar text mentions GPT and Claude."
         },
         {
-          "question": "Does NextFlow have automated tests or CI?",
-          "correctAnswer": "No. The repository has no tests and no CI workflow."
-        },
-        {
-          "question": "Does NextFlow use WebSockets or streaming for live updates?",
-          "correctAnswer": "No. The page polls the run status."
+          "question": "Does NextFlow use WebSockets for live updates?",
+          "correctAnswer": "No. The page polls the run status about once a second."
         },
         {
           "question": "Is NextFlow an AI agent framework where the model decides what to do next?",
           "correctAnswer": "No. Workflows are fixed acyclic graphs and cycles are rejected; the model does not choose tools or steps."
         },
         {
-          "question": "Does NextFlow cache node outputs?",
-          "correctAnswer": "No. The database schema defines a cache table, but no code reads or writes it."
+          "question": "Does NextFlow use Redis for caching?",
+          "correctAnswer": "No. Results are cached in a PostgreSQL table."
         },
         {
-          "question": "Does NextFlow use Redis?",
-          "correctAnswer": "No. Data is stored in PostgreSQL through Prisma."
+          "question": "Does the NextFlow server enforce the 50 MB video size limit?",
+          "correctAnswer": "No. The limit is checked in the browser; the server only signs uploads, and Cloudinary applies its own plan limits."
+        },
+        {
+          "question": "Does NextFlow calculate the cost of each run in money?",
+          "correctAnswer": "No. It records token counts for LLM nodes; the cost columns exist in the schema but are not written."
         }
       ]
     },
