@@ -33,7 +33,7 @@ import {
 } from './sessionService.js';
 import { runGuardrails, buildFallback, RETRYABLE_TYPES } from './guardrailService.js';
 import { classifyIntent } from './intent.js';
-import { stripCitations, describeSources } from './sources.js';
+import { stripCitations, describeSources, normalizeCitations } from './sources.js';
 import {
   recruiterSystemPrompt,
   buildRecruiterUserPrompt,
@@ -265,6 +265,8 @@ export async function chat({
           { statusCode: 500 },
         );
       }
+
+      raw = normalizeCitations(raw);
 
       stage('checking');
       const guardStart = Date.now();

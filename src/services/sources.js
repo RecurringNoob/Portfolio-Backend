@@ -9,6 +9,21 @@
 
 const CITATION_TAG = /\s*\[(?:[a-z]+-\d+|achievement|basic_info|skills|profile)\]/g;
 
+const ID = '(?:[a-z]+-\\d+|achievement|basic_info|skills|profile)';
+const TAG_GROUP = new RegExp(`\\[\\s*(${ID}(?:\\s*(?:,|;|&|\\band\\b|\\bthrough\\b|\\bto\\b)\\s*${ID})+)\\s*\\]`, 'g');
+
+/**
+ * Splits grouped tags into single ones: "[proj-001, skills]" -> "[proj-001][skills]", and
+ * "[proj-001 through proj-004]" -> "[proj-001][proj-004]". The model writes these often, and
+ * without this they were neither stripped from the reply nor counted as citations.
+ * @param {string} text
+ * @returns {string}
+ */
+export function normalizeCitations(text) {
+  return String(text ?? '').replace(TAG_GROUP, (_, inner) =>
+    inner.match(new RegExp(ID, 'g')).map((id) => `[${id}]`).join(''));
+}
+
 /**
  * Removes citation tags and tidies the whitespace/punctuation they leave behind.
  * "Built it with WebRTC [proj-001]." -> "Built it with WebRTC."
