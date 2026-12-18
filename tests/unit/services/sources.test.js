@@ -16,3 +16,16 @@ describe('normalizeCitations', () => {
     expect(normalizeCitations('see [the docs] and [1, 2]')).toBe('see [the docs] and [1, 2]');
   });
 });
+
+describe('stripCitations: reply clean-up', () => {
+  it('removes borrowed section names and keeps ordinary text spacing', () => {
+    expect(stripCitations('Roles [preferences] and work [exp-001].')).toBe('Roles and work.');
+    expect(stripCitations(normalizeCitations('Done [exp-001, projects].'))).toBe('Done.');
+    expect(stripCitations('Saved as session files (.rss) here.')).toBe('Saved as session files (.rss) here.');
+  });
+
+  it('fixes escaped ampersands, doubled full stops and <b> tags', () => {
+    expect(stripCitations('Search &amp; Rank, built for Acme Pvt. Ltd.. <b>Done</b>'))
+      .toBe('Search & Rank, built for Acme Pvt. Ltd. **Done**');
+  });
+});

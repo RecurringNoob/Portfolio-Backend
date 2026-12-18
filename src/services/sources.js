@@ -7,9 +7,13 @@
  *   2. turns the ids into structured `sources` the UI can render as links.
  */
 
-const CITATION_TAG = /\s*\[(?:[a-z]+-\d+|achievement|basic_info|skills|profile)\]/g;
+// Section names the model sometimes borrows as tags besides the documented ones; they are removed
+// from the visible reply but are not sources.
+const SECTION_WORDS = 'achievements?|basic_info|skills|profile|preferences|projects|experience|education';
+const TAG_ID = `(?:[a-z]+-\\d+|${SECTION_WORDS})`;
+const CITATION_TAG = new RegExp(`\\s*\\[${TAG_ID}\\](?:[ \\t]+(?=[.,;:!?]))?`, 'g');
 
-const ID = '(?:[a-z]+-\\d+|achievement|basic_info|skills|profile)';
+const ID = TAG_ID;
 const TAG_GROUP = new RegExp(`\\[\\s*(${ID}(?:\\s*(?:,|;|&|\\band\\b|\\bthrough\\b|\\bto\\b)\\s*${ID})+)\\s*\\]`, 'g');
 
 /**
@@ -33,7 +37,11 @@ export function normalizeCitations(text) {
 export function stripCitations(text) {
   return String(text ?? '')
     .replace(CITATION_TAG, '')
-    .replace(/[ \t]+([.,;:!?])/g, '$1')
+    // Project titles reach the model XML-escaped ("PCB Diff &amp; RAG Chat") and get copied as is.
+    .replace(/&amp;/g, '&')
+    .replace(/<\/?(?:b|strong)>/gi, '**')
+    // "Pvt. Ltd.." from a name that already ends in a full stop.
+    .replace(/([A-Za-z])\.\.(?!\.)/g, '$1.')
     .replace(/[ \t]{2,}/g, ' ')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
